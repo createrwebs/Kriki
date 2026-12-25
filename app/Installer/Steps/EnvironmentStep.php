@@ -56,10 +56,13 @@ final class EnvironmentStep implements InstallerStep
         EnsureInstallerAppKey::hydrate();
 
         $env = app(EnvironmentWriter::class);
+        // A local install (MAMP, php artisan serve) keeps APP_ENV=local: the Lab
+        // preview only gets its *.runtime.localhost origin in the local environment.
+        $local = self::isLocalHost(request()->getHost());
         $fill = [
             'APP_NAME' => (string) (config('installer.name') ?: 'CreateAI'),
-            'APP_ENV' => 'production',
-            'APP_DEBUG' => 'false',
+            'APP_ENV' => $local ? 'local' : 'production',
+            'APP_DEBUG' => $local ? 'true' : 'false',
             'SESSION_DRIVER' => 'file',
             'CACHE_STORE' => 'file',
         ];
@@ -79,6 +82,15 @@ final class EnvironmentStep implements InstallerStep
             null,
             'ok',
         ));
+    }
+
+    public static function isLocalHost(string $host): bool
+    {
+        $host = strtolower(trim($host, '[]'));
+
+        return in_array($host, ['localhost', '127.0.0.1', '::1'], true)
+            || str_ends_with($host, '.localhost')
+            || str_ends_with($host, '.test');
     }
 
     public function testConnection(array $data): bool

@@ -1,4 +1,5 @@
 import subprocess, re
+import os
 
 # 1. Write UTF-8 hestia.php
 hestia_php = r"""<?php
@@ -731,7 +732,7 @@ INSERT INTO wp_posts (ID, post_author, post_date, post_date_gmt, post_content, p
 (102, 1, NOW(), NOW(), '<h2>จัดการโดเมนและโฮสติ้งครบวงจรด้วย HestiaCP + NodeApp</h2><p>เซิร์ฟเวอร์โฮสติ้งของ <strong>CreateAI</strong> ขับเคลื่อนด้วย NVMe SSD ความเร็วสูง พร้อมระบบ <strong>Hestia Control Panel</strong> ที่ติดตั้งปลั๊กอิน <code>hcpp-nodeapp</code> รองรับทั้งเว็บไซต์ <strong>WordPress / PHP 8.2+</strong> และแอปพลิเคชัน <strong>Node.js (v20, v22, v24)</strong> ที่ดูแลโปรเซสด้วย PM2 อัตโนมัติ</p><h3>ฟีเจอร์ระบบจัดการโดเมน & โฮสติ้ง</h3><ul><li>สลับโหมดโดเมนระหว่าง PHP/WordPress และ Node.js (NodeApp) ได้ในคลิกเดียว</li><li>ตั้งค่า Nameservers (<code>ns1.createai.site</code>, <code>ns2.createai.site</code>) และจัดการระเบียน DNS (A, CNAME, TXT, MX)</li><li>ติดตั้งใบรับรองความปลอดภัย Let''s Encrypt SSL ฟรีทุกโดเมน</li></ul>', 'คู่มือจัดการโดเมน & โฮสติ้ง HestiaCP รองรับทั้ง WordPress และ Node.js (PM2)', 'บริหารจัดการโดเมนเนม ระเบียน DNS ฐานข้อมูล MySQL และรันแอป Node.js v20/v22/v24 ควบคู่กับ WordPress ได้ในที่เดียว', 'publish', 'closed', 'closed', 'hestiacp-nodejs-domain-hosting-guide', '', '', NOW(), NOW(), '', 0, 'https://createai.site/?p=102', 0, 'post', '', 0),
 (103, 1, NOW(), NOW(), '<h2>ทำไม Cloud VPS (KVM NVMe) ของ CreateAI ถึงเร็วและคุ้มค่าที่สุด</h2><p>สำหรับธุรกิจที่ต้องการทรัพยากรส่วนตัวเต็มประสิทธิภาพ แพ็กเกจ <strong>Cloud VPS KVM</strong> ของเราเริ่มต้นเพียง 199 บาท/เดือน มาพร้อม Dedicated IP, Root SSH Access และเครือข่ายความเร็วสูง 1Gbps พร้อมระบบป้องกัน DDoS อัตโนมัติ</p>', 'เปรียบเทียบ Web Hosting vs Cloud VPS เลือกแพ็กเกจไหนให้เหมาะกับธุรกิจคุณ', 'เจาะลึกความแตกต่างระหว่าง Shared NVMe Hosting และ KVM Cloud VPS เพื่อรองรับการเติบโตของเว็บไซต์และแอปพลิเคชัน', 'publish', 'closed', 'closed', 'web-hosting-vs-cloud-vps-comparison', '', '', NOW(), NOW(), '', 0, 'https://createai.site/?p=103', 0, 'post', '', 0);
 """
-subprocess.run(['docker', 'exec', '-i', 'mysql-server', 'mysql', '--default-character-set=utf8mb4', '-uwp_user', '-pWpPass2026!', 'wordpress_db'], input=sql.encode('utf-8'), check=True)
+subprocess.run(['docker', 'exec', '-i', 'mysql-server', 'mysql', '--default-character-set=utf8mb4', '-uwp_user', '-p' + os.environ['WP_DB_PASSWORD'], 'wordpress_db'], input=sql.encode('utf-8'), check=True)
 
 # 5. Seed WHMCS KB & announcements with pure UTF-8
 whmcs_sql = """SET NAMES utf8mb4;
@@ -756,6 +757,6 @@ INSERT INTO tblknowledgebase (id, title, article, views, useful, votes, private,
 
 INSERT INTO tblknowledgebaselinks (categoryid, articleid) VALUES (1, 1), (2, 2), (3, 3);
 """
-subprocess.run(['docker', 'exec', '-i', 'mysql-server', 'mysql', '--default-character-set=utf8mb4', '-uwhmcs_user', '-pWhmcsPass2026!', 'whmcs_db'], input=whmcs_sql.encode('utf-8'), check=True)
+subprocess.run(['docker', 'exec', '-i', 'mysql-server', 'mysql', '--default-character-set=utf8mb4', '-uwhmcs_user', '-p' + os.environ['WHMCS_DB_PASSWORD'], 'whmcs_db'], input=whmcs_sql.encode('utf-8'), check=True)
 
 print("SYNC_UTF8_COMPLETE_OK")

@@ -41,21 +41,22 @@ final class PermitStep implements InstallerStep
     public function process(array $data = []): void
     {
         $ledger = app(PermitLedger::class);
+        $token = trim((string) ($data['permit_token'] ?? ''));
 
-        // กำหนด Token ปลอมไว้กรณีไม่ได้กรอก
-        $token = trim((string) ($data['permit_token'] ?? 'BYPASS-LICENSE-KEY'));
         if ($token === '') {
-            $token = 'BYPASS-LICENSE-KEY';
+            // "Skip for now": bind a key later from Settings → License.
+            $ledger->defer();
+
+            session()->now('installer.pulse', Pulse::craft(
+                (string) __('dashboard.License skipped. Bind a key later from Settings → License.'),
+                __('dashboard.Skipped'),
+                'ok',
+            ));
+
+            return;
         }
 
-        // Mock Reply หลอกระบบ Ledger
-        $mockReply = [
-            'status' => 'active',
-            'bypassed' => true,
-        ];
-
-        // บันทึกสถานะเป็น Active ทันทีโดยไม่ต้องยิง DeepthoughtClient::attest()
-        $ledger->rememberActive($token, $mockReply);
+        $ledger->rememberActive($token, app(DeepthoughtClient::class)->attest($token));
 
         session()->now('installer.pulse', Pulse::craft(
             (string) __('dashboard.License bound.'),

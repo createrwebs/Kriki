@@ -1,9 +1,10 @@
 import subprocess
+import os
 import json
 
 def exec_sql(sql):
     full_sql = "SET sql_mode='';\n" + sql
-    cmd = ['docker', 'exec', '-i', 'mysql-server', 'mariadb', '-u', 'root', '-pRootDbPass2026!', 'whmcs_db']
+    cmd = ['docker', 'exec', '-i', 'mysql-server', 'mariadb', '-u', 'root', '-p' + os.environ['MYSQL_ROOT_PASSWORD'], 'whmcs_db']
     p = subprocess.run(cmd, input=full_sql, capture_output=True, text=True)
     if p.returncode != 0:
         print(f"SQL Error: {p.stderr}")

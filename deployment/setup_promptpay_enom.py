@@ -1,11 +1,12 @@
 import subprocess
+import os
 
 # 1. Link all domain TLDs in tbldomainpricing to 'enom' registrar
 sql = """SET NAMES utf8mb4;
 UPDATE tbldomainpricing SET autoreg = 'enom';
 SELECT id, extension, autoreg FROM tbldomainpricing;
 """
-res = subprocess.run(['docker', 'exec', '-i', 'mysql-server', 'mysql', '--default-character-set=utf8mb4', '-uwhmcs_user', '-pWhmcsPass2026!', 'whmcs_db'], input=sql.encode('utf-8'), capture_output=True)
+res = subprocess.run(['docker', 'exec', '-i', 'mysql-server', 'mysql', '--default-character-set=utf8mb4', '-uwhmcs_user', '-p' + os.environ['WHMCS_DB_PASSWORD'], 'whmcs_db'], input=sql.encode('utf-8'), capture_output=True)
 print("=== DOMAIN PRICING AUTOREG ===")
 print(res.stdout.decode('utf-8', errors='ignore'))
 

@@ -1,9 +1,21 @@
 <?php
-$pdo = new PDO("mysql:host=mysql-server;dbname=whmcs_db", "whmcs_user", "WhmcsPass2026!");
+// Secrets come from the environment; never commit them.
+function krikkit_env(string $name): string
+{
+    $value = getenv($name);
+    if ($value === false || $value === '') {
+        fwrite(STDERR, "Set {$name} in the environment first.\n");
+        exit(1);
+    }
+
+    return $value;
+}
+
+$pdo = new PDO("mysql:host=mysql-server;dbname=whmcs_db", "whmcs_user", krikkit_env('WHMCS_DB_PASSWORD'));
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pdo->exec("SET sql_mode=''");
 
-$hash = password_hash("AdminPass2026!", PASSWORD_BCRYPT);
+$hash = password_hash(krikkit_env('WHMCS_ADMIN_PASSWORD'), PASSWORD_BCRYPT);
 $now = date("Y-m-d H:i:s");
 
 // 1. Insert into tblusers

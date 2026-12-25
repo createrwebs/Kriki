@@ -6,10 +6,14 @@ services:
     container_name: mysql-server
     restart: always
     environment:
-      MYSQL_ROOT_PASSWORD: RootDbPass2026!
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set in deployment/.env}
       MYSQL_DATABASE: wordpress_db
       MYSQL_USER: wp_user
-      MYSQL_PASSWORD: WpPass2026!
+      MYSQL_PASSWORD: ${WP_DB_PASSWORD:?set in deployment/.env}
+      # Read by init-db.sh on the first start of an empty volume.
+      WP_DB_PASSWORD: ${WP_DB_PASSWORD:?set in deployment/.env}
+      WHMCS_DB_PASSWORD: ${WHMCS_DB_PASSWORD:?set in deployment/.env}
+      KRIKKIT_DB_PASSWORD: ${KRIKKIT_DB_PASSWORD:?set in deployment/.env}
     volumes:
       - /opt/webstack/mysql:/var/lib/mysql
       - /opt/webstack/mysql-init:/docker-entrypoint-initdb.d
@@ -24,6 +28,9 @@ services:
       dockerfile: Dockerfile
     container_name: whmcs-app
     restart: always
+    environment:
+      WHMCS_DB_PASSWORD: ${WHMCS_DB_PASSWORD:?set in deployment/.env}
+      WHMCS_CC_ENCRYPTION_HASH: ${WHMCS_CC_ENCRYPTION_HASH:?set in deployment/.env}
     volumes:
       - /opt/webstack/whmcs:/var/www/whmcs
     depends_on:
@@ -39,7 +46,7 @@ services:
       WORDPRESS_DB_HOST: mysql-server:3306
       WORDPRESS_DB_NAME: wordpress_db
       WORDPRESS_DB_USER: wp_user
-      WORDPRESS_DB_PASSWORD: WpPass2026!
+      WORDPRESS_DB_PASSWORD: ${WP_DB_PASSWORD:?set in deployment/.env}
       WORDPRESS_TABLE_PREFIX: wp_
     volumes:
       - /opt/webstack/wordpress:/var/www/html

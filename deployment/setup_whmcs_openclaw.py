@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import subprocess
+import os
 
 # 1. Seed OpenClaw Product (PID 8) in WHMCS MySQL (tblproducts & tblpricing)
 sql = """SET NAMES utf8mb4;
@@ -42,7 +43,7 @@ INSERT INTO tblknowledgebase (id, title, article, views, useful, votes, private,
 INSERT INTO tblknowledgebaselinks (categoryid, articleid) VALUES (1, 4), (3, 4);
 """
 
-subprocess.run(['docker', 'exec', '-i', 'mysql-server', 'mysql', '--default-character-set=utf8mb4', '-uwhmcs_user', '-pWhmcsPass2026!', 'whmcs_db'], input=sql.encode("utf-8"), check=True)
+subprocess.run(['docker', 'exec', '-i', 'mysql-server', 'mysql', '--default-character-set=utf8mb4', '-uwhmcs_user', '-p' + os.environ['WHMCS_DB_PASSWORD'], 'whmcs_db'], input=sql.encode("utf-8"), check=True)
 print("Seeded OpenClaw product (id=8, 199 THB/mo) in WHMCS database.")
 
 fp_path = '/opt/webstack/wordpress/wp-content/themes/krikkit-pulseai/front-page.php'

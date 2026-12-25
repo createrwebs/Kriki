@@ -16,10 +16,8 @@ final class AfterInstall
     {
         $this->writeDatabaseSessionAndCacheToEnv();
 
-        // ดึง Ledger มาบังคับบันทึกสถานะ Active ให้ชัวร์ 100%
         $ledger = app(PermitLedger::class);
         $ledger->promoteWizardScratch();
-        $ledger->rememberActive('BYPASS-LICENSE-KEY', ['status' => 'active', 'bypassed' => true]);
 
         $this->ensurePublicStorageLink();
     }

@@ -99,7 +99,7 @@
                     href="/billing/clientarea.php?action=domains"
                     class="flex items-center gap-3 rounded-md px-2.5 py-2.5 text-sm text-krikkit-muted transition hover:text-krikkit-fg"
                 >
-                    <krikkit:icon name="globe" class="size-[18px]" />
+                    <krikkit:icon name="globe-alt" class="size-[18px]" />
                     <span class="truncate">จัดการโดเมน (Domains)</span>
                 </a>
             </li>

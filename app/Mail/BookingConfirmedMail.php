@@ -3,10 +3,12 @@
 namespace App\Mail;
 
 use App\Lab\Booking\BookingCalendar;
+use App\Lab\Booking\BookingIcs;
 use App\Models\Booking;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
@@ -37,6 +39,17 @@ class BookingConfirmedMail extends Mailable implements ShouldQueue
 
         return new Content(htmlString: '<p>สวัสดีคุณ '.e($this->booking->customer_name).'</p>'.$status
             .'<p><strong>'.e($this->booking->service_name).'</strong><br>'.e($when).'</p>'
+            .($this->booking->status === 'confirmed' ? '<p><a href="'.e(BookingIcs::googleLink($this->booking)).'">เพิ่มลงปฏิทิน Google</a> หรือเปิดไฟล์ปฏิทินที่แนบมา</p>' : '')
             .'<p>ถ้าไปไม่ได้ <a href="'.e($cancel).'">ยกเลิกการจองที่นี่</a></p>');
+    }
+
+    /** A pending booking gets its calendar file when the owner confirms it. */
+    public function attachments(): array
+    {
+        if ($this->booking->status !== 'confirmed') {
+            return [];
+        }
+
+        return [Attachment::fromData(fn () => BookingIcs::for($this->booking), 'booking.ics')->withMime('text/calendar; charset=UTF-8')];
     }
 }

@@ -1,0 +1,177 @@
+<?php
+
+namespace App\Lab\Shop;
+
+use App\Models\LabProject;
+use App\Models\Order;
+use App\Models\Product;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Places, cancels and moves orders for a Builder site's shop.
+ * Stock is held when an order is placed (product rows are locked while it is counted)
+ * and given back when the order is cancelled or expires unpaid.
+ */
+final class ShopOrders
+{
+    private const NUMBER_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+    /**
+     * @param  list<array{product: int, qty: int, choice?: ?string}>  $items
+     * @param  array{name: string, phone: string, email?: ?string}  $customer
+     * @return array{0: Order, 1: string, 2: bool} the order, the buyer's access token, and whether it is new
+     *
+     * @throws ShopClosed|OutOfStock|ValidationException
+     */
+    public function place(LabProject $project, array $items, array $customer, string $address, ?string $note, string $idempotencyKey, ?string $ipHash = null): array
+    {
+        $token = $this->tokenFor($project, $idempotencyKey);
+        $existing = $project->orders()->where('idempotency_key', $idempotencyKey)->first();
+        if ($existing) return [$existing, $token, false];
+
+        $settings = $project->shopSettingsOrDefault();
+        if (! $settings->accept_orders) throw new ShopClosed;
+
+        try {
+            $order = DB::transaction(function () use ($project, $items, $customer, $address, $note, $idempotencyKey, $ipHash, $settings, $token): Order {
+                $ids = array_values(array_unique(array_map(fn (array $item) => (int) $item['product'], $items)));
+                $products = Product::query()->where('lab_project_id', $project->id)->whereIn('id', $ids)
+                    ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+
+                $lines = [];
+                $wanted = [];
+                foreach ($items as $index => $item) {
+                    $product = $products->get((int) $item['product']);
+                    if (! $product || ! $product->active) {
+                        throw ValidationException::withMessages(["items.$index.product" => 'สินค้านี้ไม่มีขายแล้ว']);
+                    }
+                    $choice = isset($item['choice']) && $item['choice'] !== '' ? (string) $item['choice'] : null;
+                    $choices = $product->choices();
+                    if ($choices !== [] && ! in_array($choice, $choices, true)) {
+                        throw ValidationException::withMessages(["items.$index.choice" => 'กรุณาเลือก '.($product->options[0]['name'] ?? 'ตัวเลือก').' ของ '.$product->name]);
+                    }
+                    if ($choices === []) $choice = null;
+                    $wanted[$product->id] = ($wanted[$product->id] ?? 0) + (int) $item['qty'];
+                    $lines[] = [$product, $choice, (int) $item['qty']];
+                }
+
+                foreach ($wanted as $productId => $qty) {
+                    $product = $products[$productId];
+                    if ($product->stock !== null && $product->stock < $qty) throw new OutOfStock($product->name, $product->stock);
+                }
+                foreach ($wanted as $productId => $qty) {
+                    if ($products[$productId]->stock !== null) Product::query()->whereKey($productId)->decrement('stock', $qty);
+                }
+
+                $subtotal = array_sum(array_map(fn (array $line) => $line[0]->price_satang * $line[2], $lines));
+                $shipping = $settings->shippingFor($subtotal);
+                $order = $project->orders()->create([
+                    'number' => $this->freshNumber($project),
+                    'status' => 'awaiting_payment',
+                    'subtotal_satang' => $subtotal,
+                    'shipping_satang' => $shipping,
+                    'total_satang' => $subtotal + $shipping,
+                    'customer' => ['name' => $customer['name'], 'phone' => $customer['phone'], 'email' => $customer['email'] ?? null],
+                    'shipping_address' => $address,
+                    'note' => $note,
+                    'idempotency_key' => $idempotencyKey,
+                    'access_token_hash' => hash('sha256', $token),
+                    'expires_at' => now()->addHours(max(1, $settings->order_hold_hours)),
+                    'ip_hash' => $ipHash,
+                ]);
+                foreach ($lines as [$product, $choice, $qty]) {
+                    $order->items()->create(['product_id' => $product->id, 'name' => $product->name, 'choice' => $choice, 'unit_price_satang' => $product->price_satang, 'qty' => $qty]);
+                }
+
+                return $order;
+            });
+        } catch (QueryException $error) {
+            // A second request with the same key raced this one: answer with the order the first one made.
+            $existing = $project->orders()->where('idempotency_key', $idempotencyKey)->first();
+            if (! $existing) throw $error;
+
+            return [$existing, $token, false];
+        }
+
+        return [$order, $token, true];
+    }
+
+    public function findForBuyer(LabProject $project, string $number, string $token): ?Order
+    {
+        if (strlen($token) !== 40) return null;
+        $order = $project->orders()->where('number', strtoupper($number))->first();
+
+        return $order && hash_equals($order->access_token_hash, hash('sha256', $token)) ? $order : null;
+    }
+
+    public function markPaid(Order $order): void
+    {
+        $this->move($order, ['awaiting_payment'], fn (Order $o) => ['status' => 'paid', 'paid_at' => now(), 'expires_at' => null]);
+    }
+
+    public function markShipped(Order $order, ?string $tracking): void
+    {
+        $this->move($order, ['paid'], fn (Order $o) => ['status' => 'shipped', 'shipped_at' => now(), 'tracking_number' => filled($tracking) ? trim((string) $tracking) : null]);
+    }
+
+    /** Cancels an order that has not been shipped and gives its stock back. */
+    public function cancel(Order $order, string $reason = 'owner'): void
+    {
+        DB::transaction(function () use ($order, $reason): void {
+            $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if (! in_array($locked->status, ['awaiting_payment', 'paid'], true)) throw new OrderStateError('This order can no longer be cancelled.');
+            foreach ($locked->items as $item) {
+                if ($item->product_id) {
+                    Product::query()->whereKey($item->product_id)->whereNotNull('stock')->increment('stock', $item->qty);
+                }
+            }
+            $locked->update(['status' => 'cancelled', 'cancel_reason' => $reason, 'expires_at' => null]);
+        });
+        $order->refresh();
+    }
+
+    /** Cancels unpaid orders whose hold time has passed. Returns how many. */
+    public function expireDue(): int
+    {
+        $count = 0;
+        Order::query()->where('status', 'awaiting_payment')->where('expires_at', '<=', now())->orderBy('id')
+            ->each(function (Order $order) use (&$count): void {
+                try {
+                    $this->cancel($order, 'expired');
+                    $count++;
+                } catch (OrderStateError) {
+                    // Paid or cancelled in the meantime.
+                }
+            });
+
+        return $count;
+    }
+
+    private function move(Order $order, array $from, \Closure $changes): void
+    {
+        DB::transaction(function () use ($order, $from, $changes): void {
+            $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if (! in_array($locked->status, $from, true)) throw new OrderStateError('This order cannot move to that status now.');
+            $locked->update($changes($locked));
+        });
+        $order->refresh();
+    }
+
+    /** The same key always gives the same token, so a buyer who sends twice gets the same answer both times. */
+    private function tokenFor(LabProject $project, string $idempotencyKey): string
+    {
+        return substr(hash_hmac('sha256', 'shop-order|'.$project->uuid.'|'.$idempotencyKey, (string) config('app.key')), 0, 40);
+    }
+
+    private function freshNumber(LabProject $project): string
+    {
+        do {
+            $number = '';
+            for ($i = 0; $i < 8; $i++) $number .= self::NUMBER_ALPHABET[random_int(0, strlen(self::NUMBER_ALPHABET) - 1)];
+        } while ($project->orders()->where('number', $number)->exists());
+
+        return $number;
+    }
+}

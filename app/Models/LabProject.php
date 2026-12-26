@@ -78,6 +78,27 @@ class LabProject extends Model
         return $this->hasMany(Booking::class);
     }
 
+    public function shopSettings(): HasOne
+    {
+        return $this->hasOne(ShopSetting::class);
+    }
+
+    public function products(): HasMany
+    {
+        return $this->hasMany(Product::class)->orderBy('sort')->orderBy('id');
+    }
+
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
+    }
+
+    /** The site's shop settings, with defaults until the owner saves their own. */
+    public function shopSettingsOrDefault(): ShopSetting
+    {
+        return $this->shopSettings ?? $this->shopSettings()->make();
+    }
+
     /** The site's booking settings, with defaults until the owner saves their own. */
     public function bookingSettingsOrDefault(): BookingSetting
     {

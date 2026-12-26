@@ -28,3 +28,12 @@ Artisan::command('krikkit:readiness {--json : Render a machine-readable report} 
 })->purpose('Check local configuration and production readiness gates without mutating data');
 
 // Host Vite reap schedule removed — Lab preview is browser-only (no Node on server).
+
+Artisan::command('shop:expire-orders', function (\App\Lab\Shop\ShopOrders $orders): int {
+    $count = $orders->expireDue();
+    $this->info("Expired $count unpaid order(s) and gave their stock back.");
+
+    return 0;
+})->purpose('Cancel unpaid Builder shop orders whose hold time has passed and give their stock back');
+
+\Illuminate\Support\Facades\Schedule::command('shop:expire-orders')->everyFiveMinutes()->withoutOverlapping();

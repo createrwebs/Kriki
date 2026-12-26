@@ -386,6 +386,246 @@ function LiveBooking({ endpoint }) {
     )
 }
 
+const SHOP_MESSAGES = {
+    loading: 'กำลังโหลดสินค้า...',
+    empty: 'ร้านยังไม่มีสินค้าวางขาย',
+    closed: 'ร้านปิดรับคำสั่งซื้อชั่วคราว',
+    failed: 'โหลดสินค้าไม่สำเร็จ กรุณาลองใหม่',
+    tooMany: 'สั่งบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่',
+    preview: 'ส่วนสินค้าจะแสดงสินค้าจริงและรับคำสั่งซื้อได้เมื่อสร้างเป็นโปรเจกต์ แล้วเพิ่มสินค้าในหน้า "ร้านค้า" ของโปรเจกต์',
+}
+
+function newKey() {
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID()
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+        const r = (Math.random() * 16) | 0
+        return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16)
+    })
+}
+
+function readStore(key, fallback) {
+    try { return JSON.parse(window.localStorage.getItem(key)) ?? fallback } catch { return fallback }
+}
+
+function writeStore(key, value) {
+    try { window.localStorage.setItem(key, JSON.stringify(value)) } catch { /* private mode */ }
+}
+
+/** What the products section looks like before the site is a project (Builder preview). */
+function ProductsPreview() {
+    return (
+        <div className="bp-shop">
+            <div className="bp-shop-grid">
+                {['สินค้าตัวอย่าง 1', 'สินค้าตัวอย่าง 2', 'สินค้าตัวอย่าง 3'].map((name, i) => (
+                    <article key={name} className="bp-shop-card">
+                        <div className="bp-shop-image bp-shop-noimage" aria-hidden="true" />
+                        <h3>{name}</h3>
+                        <p className="bp-shop-price">฿{(i + 1) * 290}</p>
+                        <span className="bp-demo-action">ใส่ตะกร้า</span>
+                    </article>
+                ))}
+            </div>
+            <p className="bp-form-status">{SHOP_MESSAGES.preview}</p>
+        </div>
+    )
+}
+
+/** Products on sale, a cart kept in the browser, and checkout. Products come from the site owner's shop desk. */
+function LiveShop({ endpoint }) {
+    const cartKey = `krikkit-cart:${endpoint}`
+    const [info, setInfo] = React.useState({ status: 'loading', products: [], shipping: { fee: 0, free_over: null }, accepting: true })
+    const [cart, setCart] = React.useState(() => readStore(cartKey, []))
+    const [picks, setPicks] = React.useState({})
+    const [checkout, setCheckout] = React.useState(false)
+    const [form, setForm] = React.useState({ name: '', phone: '', email: '', address: '', note: '' })
+    const [trap, setTrap] = React.useState('')
+    const [state, setState] = React.useState({ status: 'idle', message: '' })
+    const [placed, setPlaced] = React.useState(null)
+    const sending = state.status === 'sending'
+
+    const load = React.useCallback(async () => {
+        try {
+            const response = await fetch(`${endpoint}/products`, { headers: { Accept: 'application/json' } })
+            const body = await response.json().catch(() => null)
+            if (! response.ok || ! Array.isArray(body?.products)) {
+                setInfo((current) => ({ ...current, status: 'failed' }))
+                return
+            }
+            setInfo({ status: 'ready', products: body.products, shipping: body.shipping || { fee: 0, free_over: null }, accepting: body.accepting !== false })
+        } catch {
+            setInfo((current) => ({ ...current, status: 'failed' }))
+        }
+    }, [endpoint])
+
+    React.useEffect(() => { load() }, [load])
+    React.useEffect(() => { writeStore(cartKey, cart) }, [cartKey, cart])
+
+    if (info.status === 'loading') return <div className="bp-shop"><p className="bp-form-status">{SHOP_MESSAGES.loading}</p></div>
+    if (info.status === 'failed') return <div className="bp-shop"><p className="bp-form-status">{SHOP_MESSAGES.failed}</p></div>
+    if (info.products.length === 0) return <div className="bp-shop"><p className="bp-form-status">{SHOP_MESSAGES.empty}</p></div>
+
+    const byId = Object.fromEntries(info.products.map((p) => [p.id, p]))
+    const lines = cart.filter((line) => byId[line.product])
+    const subtotal = lines.reduce((sum, line) => sum + byId[line.product].price * line.qty, 0)
+    const shipping = lines.length === 0 ? 0 : (info.shipping.free_over !== null && subtotal >= info.shipping.free_over ? 0 : info.shipping.fee)
+    const inCart = (productId) => lines.filter((l) => l.product === productId).reduce((n, l) => n + l.qty, 0)
+
+    const add = (product) => {
+        const choices = (product.options?.[0]?.values) || []
+        const choice = choices.length ? (picks[product.id] || '') : null
+        if (choices.length && ! choice) {
+            setState({ status: 'error', message: `กรุณาเลือก${product.options[0].name}ของ ${product.name}` })
+            return
+        }
+        if (product.stock_left !== null && inCart(product.id) + 1 > product.stock_left) {
+            setState({ status: 'error', message: `${product.name} เหลือ ${product.stock_left} ชิ้น` })
+            return
+        }
+        setPlaced(null)
+        setState({ status: 'idle', message: '' })
+        setCart((current) => {
+            const found = current.find((l) => l.product === product.id && (l.choice || null) === (choice || null))
+            return found
+                ? current.map((l) => (l === found ? { ...l, qty: Math.min(99, l.qty + 1) } : l))
+                : [...current, { product: product.id, choice, qty: 1 }]
+        })
+    }
+
+    const setQty = (index, qty) => setCart((current) => current
+        .map((l, i) => (i === index ? { ...l, qty: Math.max(0, Math.min(99, qty)) } : l))
+        .filter((l) => l.qty > 0))
+
+    const submit = async (event) => {
+        event.preventDefault()
+        if (sending || lines.length === 0) return
+        const keyName = `${cartKey}:checkout-key`
+        const key = readStore(keyName, null) || newKey()
+        writeStore(keyName, key)
+        setState({ status: 'sending', message: '' })
+        try {
+            const response = await fetch(`${endpoint}/orders`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify({
+                    idempotency_key: key,
+                    items: lines.map((l) => ({ product: l.product, qty: l.qty, choice: l.choice || null })),
+                    ...form,
+                    website: trap,
+                }),
+            })
+            const body = await response.json().catch(() => null)
+            if (response.ok && body?.order) {
+                window.localStorage.removeItem(keyName)
+                writeStore(`${cartKey}:last-order`, { number: body.order.number, token: body.token })
+                setPlaced(body.order)
+                setCart([])
+                setCheckout(false)
+                setForm({ name: '', phone: '', email: '', address: '', note: '' })
+                setState({ status: 'idle', message: '' })
+                load()
+                return
+            }
+            if (response.status === 409) load()
+            if (response.status !== 422) window.localStorage.removeItem(keyName)
+            setState({ status: 'error', message: response.status === 429 ? SHOP_MESSAGES.tooMany : firstErrorMessage(body) })
+        } catch {
+            setState({ status: 'error', message: FORM_MESSAGES.failed })
+        }
+    }
+
+    const field = (key) => ({
+        value: form[key],
+        onChange: (e) => setForm((current) => ({ ...current, [key]: e.target.value })),
+        disabled: sending || undefined,
+    })
+
+    return (
+        <div className="bp-shop">
+            {! info.accepting ? <p className="bp-form-status bp-form-error">{SHOP_MESSAGES.closed}</p> : null}
+            <div className="bp-shop-grid">
+                {info.products.map((product) => {
+                    const choices = (product.options?.[0]?.values) || []
+                    const soldOut = product.stock_left !== null && product.stock_left <= 0
+                    return (
+                        <article key={product.id} className="bp-shop-card">
+                            {product.image
+                                ? <div className="bp-shop-image" role="img" aria-label={product.name} style={{ backgroundImage: `url("${String(product.image).replace(/["\\]/g, '')}")` }} />
+                                : <div className="bp-shop-image bp-shop-noimage" aria-hidden="true" />}
+                            <h3>{product.name}</h3>
+                            {product.description ? <p className="bp-shop-desc">{product.description}</p> : null}
+                            <p className="bp-shop-price">{bahtLabel(product.price)}</p>
+                            {choices.length ? (
+                                <select
+                                    aria-label={`${product.options[0].name} ของ ${product.name}`}
+                                    value={picks[product.id] || ''}
+                                    onChange={(e) => setPicks((current) => ({ ...current, [product.id]: e.target.value }))}
+                                >
+                                    <option value="">เลือก{product.options[0].name}</option>
+                                    {choices.map((c) => <option key={c} value={c}>{c}</option>)}
+                                </select>
+                            ) : null}
+                            <button type="button" className="bp-demo-action" disabled={soldOut || ! info.accepting || undefined} onClick={() => add(product)}>
+                                {soldOut ? 'สินค้าหมด' : 'ใส่ตะกร้า'}
+                            </button>
+                        </article>
+                    )
+                })}
+            </div>
+
+            {placed ? (
+                <div className="bp-shop-cart" role="status">
+                    <strong>สั่งซื้อเรียบร้อยแล้ว เลขที่ {placed.number}</strong>
+                    <p>ยอดรวม {bahtLabel(placed.total)} ร้านจะติดต่อเรื่องการชำระเงินและการจัดส่ง</p>
+                </div>
+            ) : null}
+
+            {lines.length ? (
+                <div className="bp-shop-cart">
+                    <strong>ตะกร้าของคุณ</strong>
+                    <ul>
+                        {cart.map((line, index) => byId[line.product] ? (
+                            <li key={`${line.product}-${line.choice || ''}`}>
+                                <span>{byId[line.product].name}{line.choice ? ` (${line.choice})` : ''}</span>
+                                <span className="bp-shop-qty">
+                                    <button type="button" aria-label="ลดจำนวน" onClick={() => setQty(index, line.qty - 1)}>−</button>
+                                    <span>{line.qty}</span>
+                                    <button type="button" aria-label="เพิ่มจำนวน" onClick={() => setQty(index, line.qty + 1)}>+</button>
+                                </span>
+                                <span>{bahtLabel(byId[line.product].price * line.qty)}</span>
+                            </li>
+                        ) : null)}
+                    </ul>
+                    <p className="bp-shop-sum">ค่าจัดส่ง {shipping === 0 ? 'ฟรี' : bahtLabel(shipping)} · <strong>รวม {bahtLabel(subtotal + shipping)}</strong></p>
+                    {info.shipping.free_over !== null && shipping > 0 ? <p className="bp-booking-note">ซื้อครบ {bahtLabel(info.shipping.free_over)} ส่งฟรี</p> : null}
+                    {! checkout ? (
+                        <button type="button" className="bp-demo-action" disabled={! info.accepting || undefined} onClick={() => setCheckout(true)}>สั่งซื้อ</button>
+                    ) : (
+                        <form onSubmit={submit} className="bp-shop-checkout">
+                            <div className="bp-form-grid">
+                                <label className="bp-form-field"><span className="bp-form-label">ชื่อผู้รับ</span><input name="name" autoComplete="name" required {...field('name')} /></label>
+                                <label className="bp-form-field"><span className="bp-form-label">เบอร์โทร</span><input name="phone" type="tel" autoComplete="tel" required {...field('phone')} /></label>
+                                <label className="bp-form-field bp-form-full"><span className="bp-form-label">อีเมล (สำหรับรับยืนยันคำสั่งซื้อ)</span><input name="email" type="email" autoComplete="email" {...field('email')} /></label>
+                                <label className="bp-form-field bp-form-full"><span className="bp-form-label">ที่อยู่จัดส่ง</span><textarea name="address" rows={3} autoComplete="street-address" required {...field('address')} /></label>
+                                <label className="bp-form-field bp-form-full"><span className="bp-form-label">หมายเหตุ</span><textarea name="note" rows={2} {...field('note')} /></label>
+                            </div>
+                            <input
+                                type="text" name="website" value={trap} onChange={(e) => setTrap(e.target.value)}
+                                tabIndex={-1} autoComplete="off" aria-hidden="true" className="bp-form-trap"
+                            />
+                            <button type="submit" className="bp-demo-action" disabled={sending || undefined}>
+                                {sending ? 'กำลังสั่งซื้อ...' : `ยืนยันคำสั่งซื้อ ${bahtLabel(subtotal + shipping)}`}
+                            </button>
+                        </form>
+                    )}
+                </div>
+            ) : null}
+            {state.message ? (
+                <p className={`bp-form-status bp-form-${state.status}`} role={state.status === 'error' ? 'alert' : 'status'}>{state.message}</p>
+            ) : null}
+        </div>
+    )
+}
+
 function Section({
     section,
     pageId,
@@ -402,12 +642,14 @@ function Section({
     aiLoading,
     formEndpoint = null,
     bookingEndpoint = null,
+    shopEndpoint = null,
 }) {
     const { type, variant, heading, body, items } = section
     const { cleanText, imageUrl, rawTag } = extractTrustedImageUrl(body)
     const { cleanHeading, widgetTag } = stripWidgetTag(heading)
     const isBooking = type === 'booking'
-    const isFormWidget = ! isBooking && /\[widget:form\]|แบบฟอร์ม|ติดต่อเรา|ลงทะเบียน|จองคิว|แจ้งชำระเงิน/i.test(`${heading} ${body}`) && items.length > 0
+    const isProducts = type === 'products'
+    const isFormWidget = ! isBooking && ! isProducts && /\[widget:form\]|แบบฟอร์ม|ติดต่อเรา|ลงทะเบียน|จองคิว|แจ้งชำระเงิน/i.test(`${heading} ${body}`) && items.length > 0
     const isNewsWidget = /\[widget:news\]|ข่าวสาร|บทความ|อัปเดต|โปรโมชั่น/i.test(`${heading} ${body}`) && items.length > 0
     const isCartWidget = /\[widget:cart\]|ตะกร้าสินค้า|รายการสินค้า|ชำระเงิน|promptpay/i.test(`${heading} ${body}`) && items.length > 0
     const editable = typeof onEdit === 'function'
@@ -518,7 +760,7 @@ function Section({
                                 ✨ สั่ง AI แก้ส่วนนี้
                             </button>
                         ) : null}
-                        {! isBooking && items.length < 6 ? (
+                        {! isBooking && ! isProducts && items.length < 6 ? (
                             <button
                                 type="button"
                                 className="bp-wysiwyg-btn"
@@ -624,6 +866,8 @@ function Section({
 
             {isBooking ? (
                 bookingEndpoint && ! editable ? <LiveBooking endpoint={bookingEndpoint} /> : <BookingPreview />
+            ) : isProducts ? (
+                shopEndpoint && ! editable ? <LiveShop endpoint={shopEndpoint} /> : <ProductsPreview />
             ) : isFormWidget && ! editable ? (
                 <LiveForm sectionId={section.id} items={items} endpoint={formEndpoint} />
             ) : isFormWidget ? (
@@ -761,6 +1005,7 @@ export function SitePage({
     aiLoading = false,
     formEndpoint = null,
     bookingEndpoint = null,
+    shopEndpoint = null,
 }) {
     const palette = themeColours(blueprint.theme, catalog.palettes)
     const editable = typeof onEdit === 'function'
@@ -805,7 +1050,7 @@ export function SitePage({
                     ))}
                 </nav>
             </header>
-            {blueprint.kind === 'ecommerce' ? <p className="bp-notice">Storefront design demo · No cart, checkout or payments connected</p> : null}
+            {blueprint.kind === 'ecommerce' && ! blueprint.pages.some((p) => p.sections.some((x) => x.type === 'products')) ? <p className="bp-notice">Storefront design demo · No cart, checkout or payments connected</p> : null}
             {blueprint.kind === 'blog' ? <p className="bp-notice">Journal design demo · No publishing system connected</p> : null}
             <main className="bp-content">
                 {page.sections.map((section, idx) => (
@@ -826,6 +1071,7 @@ export function SitePage({
                         aiLoading={aiLoading}
                         formEndpoint={formEndpoint}
                         bookingEndpoint={bookingEndpoint}
+                        shopEndpoint={shopEndpoint}
                     />
                 ))}
             </main>

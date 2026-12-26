@@ -96,6 +96,10 @@
                     <krikkit:icon name="calendar-days" class="size-3.5 shrink-0" />
                     <span>{{ __('studio.Bookings') }}</span>
                 </a>
+                <a href="{{ route('projects.shop', $project) }}" role="menuitem" class="{{ $menuItem }}">
+                    <krikkit:icon name="shopping-bag" class="size-3.5 shrink-0" />
+                    <span>{{ __('studio.Shop') }}</span>
+                </a>
                 <button type="button" role="menuitem" class="{{ $menuItem }}" wire:click="askRename('{{ $project->uuid }}')" @click="close()">
                     <krikkit:icon name="pencil" class="size-3.5 shrink-0" />
                     <span>{{ __('studio.Rename') }}</span>

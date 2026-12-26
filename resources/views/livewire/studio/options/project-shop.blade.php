@@ -89,6 +89,16 @@
                             @elseif ($payment && $payment->status === 'rejected' && $order->status === 'awaiting_payment')
                                 <p class="mt-2 text-[12px] text-krikkit-muted">{{ __('studio.You turned down the last slip. Waiting for a new one.') }}</p>
                             @endif
+                            @php $stripePaid = $order->payments->first(fn ($p) => $p->method === 'stripe' && in_array($p->status, ['paid', 'paid_late', 'mismatch'], true)); @endphp
+                            @if ($stripePaid && $stripePaid->status === 'paid')
+                                <p class="mt-2 text-[12px] text-krikkit-muted">{{ __('studio.Paid through Stripe. Stripe confirmed the money, so there is no slip to check.') }}</p>
+                            @elseif ($stripePaid)
+                                <p class="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-2 text-[13px] text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+                                    {{ $stripePaid->status === 'paid_late'
+                                        ? __('studio.Stripe took :amount after this order was cancelled. Refund it in Stripe, or contact the buyer.', ['amount' => $baht($stripePaid->amount_satang)])
+                                        : __('studio.Stripe reported a different amount from this order, so it was not marked paid. Check the payment in Stripe.') }}
+                                </p>
+                            @endif
                             <div class="mt-3 grid gap-3 sm:grid-cols-2">
                                 <ul class="text-sm text-krikkit-fg">
                                     @foreach ($order->items as $item)
@@ -313,6 +323,43 @@
                     <div class="flex items-center gap-3 sm:col-span-2">
                         <krikkit:button type="submit" size="sm">{{ __('studio.Save') }}</krikkit:button>
                         <span x-data="{ shown: false }" x-on:shop-settings-saved.window="shown = true; setTimeout(() => shown = false, 2500)" x-show="shown" x-cloak class="text-[13px] text-krikkit-muted">{{ __('studio.Saved') }}</span>
+                    </div>
+                </form>
+            </section>
+            @php $shopSettings = $project->shopSettingsOrDefault(); @endphp
+            <section class="mt-6 max-w-3xl rounded-xl border border-krikkit-line p-4">
+                <h2 class="text-base font-semibold text-krikkit-fg">{{ __('studio.Card and PromptPay through Stripe') }}</h2>
+                <p class="mt-1 text-[13px] text-krikkit-muted">{{ __('studio.Buyers pay on Stripe with a card or PromptPay, and orders are marked paid by themselves. The money goes to your own Stripe account, and Stripe charges its own fees.') }}</p>
+                @if ($shopSettings->stripe_secret_key)
+                    <p class="mt-3 text-sm text-krikkit-fg">
+                        {{ $stripeAccount ? __('studio.Connected to :name.', ['name' => $stripeAccount]) : __('studio.A key is saved.') }}
+                        @if ($shopSettings->stripeIsTestMode()) <span class="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] text-amber-800 dark:bg-amber-950/50 dark:text-amber-200">{{ __('studio.Test mode: no real money moves') }}</span> @endif
+                        {{ $shopSettings->stripe_enabled ? '' : '· '.__('studio.Turned off on the site') }}
+                    </p>
+                @endif
+                <ol class="mt-3 list-decimal space-y-1 pl-5 text-[13px] text-krikkit-fg-soft">
+                    <li>{{ __('studio.In Stripe, turn on PromptPay under Settings, Payment methods.') }}</li>
+                    <li>{{ __('studio.Under Developers, Webhooks, add this address and pick the events checkout.session.completed, checkout.session.async_payment_succeeded and checkout.session.async_payment_failed:') }}
+                        <code class="mt-1 block select-all break-all rounded bg-krikkit-soft px-2 py-1 text-[12px] text-krikkit-fg">{{ route('site-stripe.webhook', $project) }}</code></li>
+                    <li>{{ __('studio.Paste the webhook signing secret and your secret key below. Start with test keys (sk_test_) and try an order.') }}</li>
+                </ol>
+                <form wire:submit="saveStripe" class="mt-3 grid gap-3 sm:grid-cols-2">
+                    <krikkit:field :label="__('studio.Stripe secret key')">
+                        <krikkit:input type="password" autocomplete="off" wire:model="stripeForm.secret_key" :placeholder="$shopSettings->stripe_secret_key ? __('studio.Saved. Leave empty to keep it.') : 'sk_test_...'" :invalid="$errors->has('stripeForm.secret_key')" />
+                        @error('stripeForm.secret_key') <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror
+                    </krikkit:field>
+                    <krikkit:field :label="__('studio.Webhook signing secret')">
+                        <krikkit:input type="password" autocomplete="off" wire:model="stripeForm.webhook_secret" :placeholder="$shopSettings->stripe_webhook_secret ? __('studio.Saved. Leave empty to keep it.') : 'whsec_...'" :invalid="$errors->has('stripeForm.webhook_secret')" />
+                        @error('stripeForm.webhook_secret') <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror
+                    </krikkit:field>
+                    <div class="sm:col-span-2">
+                        <krikkit:switch wire:model="stripeForm.enabled" :label="__('studio.Offer card and PromptPay through Stripe on the site')" />
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 sm:col-span-2">
+                        <krikkit:button type="submit" size="sm">{{ __('studio.Check and save') }}</krikkit:button>
+                        @if ($shopSettings->stripe_secret_key)
+                            <button type="button" wire:click="removeStripe" wire:confirm="{{ __('studio.Remove the Stripe keys? The site goes back to slips only.') }}" class="{{ $danger }}">{{ __('studio.Remove keys') }}</button>
+                        @endif
                     </div>
                 </form>
             </section>

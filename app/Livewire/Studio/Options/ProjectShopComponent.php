@@ -5,6 +5,8 @@ namespace App\Livewire\Studio\Options;
 use App\Lab\LabProjectAccess;
 use App\Lab\Shop\OrderStateError;
 use App\Lab\Shop\ShopOrders;
+use App\Lab\Shop\ShopStripe;
+use App\Models\ShopSetting;
 use App\Livewire\Studio\Traits\HasStudioChrome;
 use App\Models\DiscountCode;
 use App\Models\LabProject;
@@ -48,6 +50,9 @@ class ProjectShopComponent extends Component
     public $productImage = null;
     public array $settingsForm = [];
     public array $codeForm = [];
+    /** Keys are typed here and never read back into the page. */
+    public array $stripeForm = ['secret_key' => '', 'webhook_secret' => '', 'enabled' => false];
+    public ?string $stripeAccount = null;
 
     public function mount(LabProject $project, PageSeo $seo): void
     {
@@ -57,6 +62,7 @@ class ProjectShopComponent extends Component
         $this->resetProductForm();
         $this->resetCodeForm();
         $settings = $project->shopSettingsOrDefault();
+        $this->stripeForm['enabled'] = (bool) $settings->stripe_enabled;
         $this->settingsForm = [
             'shipping_fee' => $this->baht($settings->shipping_fee_satang),
             'free_shipping_over' => $settings->free_shipping_over_satang === null ? '' : $this->baht($settings->free_shipping_over_satang),
@@ -171,6 +177,43 @@ class ProjectShopComponent extends Component
         if ($product->image_path) Storage::disk('public')->delete($product->image_path);
         $product->delete();
         if ($this->editingProductId === $productId) $this->resetProductForm();
+    }
+
+    public function saveStripe(ShopStripe $stripe): void
+    {
+        $this->authorizeOwner($this->project);
+        $settings = $this->project->shopSettings()->firstOrCreate([], ShopSetting::DEFAULTS);
+        $data = $this->validate([
+            'stripeForm.secret_key' => [$settings->stripe_secret_key ? 'nullable' : 'required', 'string', 'max:255', 'regex:/^(sk|rk)_(test|live)_[A-Za-z0-9]{10,}$/'],
+            'stripeForm.webhook_secret' => [$settings->stripe_webhook_secret ? 'nullable' : 'required_with:stripeForm.secret_key', 'nullable', 'string', 'max:255', 'regex:/^whsec_[A-Za-z0-9]{10,}$/'],
+            'stripeForm.enabled' => ['boolean'],
+        ], [
+            'stripeForm.secret_key.regex' => __('studio.Paste the secret key that starts with sk_test_ or sk_live_ (or a restricted key, rk_). Not the publishable key (pk_).'),
+            'stripeForm.webhook_secret.regex' => __('studio.Paste the signing secret that starts with whsec_.'),
+        ], [
+            'stripeForm.secret_key' => __('studio.Stripe secret key'), 'stripeForm.webhook_secret' => __('studio.Webhook signing secret'),
+        ])['stripeForm'];
+
+        $key = filled($data['secret_key'] ?? null) ? trim($data['secret_key']) : $settings->stripe_secret_key;
+        try {
+            $this->stripeAccount = $stripe->accountName((string) $key);
+        } catch (\RuntimeException $error) {
+            throw ValidationException::withMessages(['stripeForm.secret_key' => __('studio.Stripe did not accept this key: :reason', ['reason' => $error->getMessage()])]);
+        }
+
+        $settings->update(array_filter([
+            'stripe_secret_key' => filled($data['secret_key'] ?? null) ? trim($data['secret_key']) : null,
+            'stripe_webhook_secret' => filled($data['webhook_secret'] ?? null) ? trim($data['webhook_secret']) : null,
+        ]) + ['stripe_enabled' => (bool) ($data['enabled'] ?? false)]);
+        $this->stripeForm = ['secret_key' => '', 'webhook_secret' => '', 'enabled' => (bool) ($data['enabled'] ?? false)];
+    }
+
+    public function removeStripe(): void
+    {
+        $this->authorizeOwner($this->project);
+        $this->project->shopSettings()->update(['stripe_enabled' => false, 'stripe_secret_key' => null, 'stripe_webhook_secret' => null]);
+        $this->stripeForm = ['secret_key' => '', 'webhook_secret' => '', 'enabled' => false];
+        $this->stripeAccount = null;
     }
 
     public function saveCode(): void

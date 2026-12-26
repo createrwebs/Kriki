@@ -9,6 +9,7 @@ use App\Lab\SiteWorkspace;
 use App\Models\LabProject;
 use App\Models\User;
 use App\Models\WebsiteDraft;
+use App\Support\ConstrainedUuid;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -34,9 +35,10 @@ final class DraftMaterializer
                     ], false];
                 }
                 app(EntitlementGate::class)->assertQuota($owner, EntitlementCatalog::PROJECTS);
-                $compiled = (new BlueprintSource)->compile($draft->blueprint, $draft->uuid, $revision);
+                $projectUuid = ConstrainedUuid::v4();
+                $compiled = (new BlueprintSource)->compile($draft->blueprint, $draft->uuid, $revision, url('/api/site-forms/'.$projectUuid));
                 $project = new LabProject([
-                    'user_id' => $owner->id, 'title' => $draft->blueprint['title'],
+                    'uuid' => $projectUuid, 'user_id' => $owner->id, 'title' => $draft->blueprint['title'],
                     'project_type' => 'react', 'workspace_status' => 'pending', 'stack' => SiteWorkspace::STACK,
                 ]);
                 $project->save();

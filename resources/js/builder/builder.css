@@ -843,3 +843,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .builder-widget-bar > strong { display:block; font-size:12px; margin-bottom:4px; color:#075f70; }
 .builder-preset-chip { font-size:11px !important; padding:4px 9px !important; background:#fff; border-color:#b9e2de; color:#075f70; }
 .builder-preset-chip:hover:enabled { background:#e3f3f1; border-color:#087f94; }
+
+.builder-brand-colours { margin-top: 12px; display: grid; gap: 10px; }
+.builder-check { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.builder-colour-row { display: flex; gap: 6px; align-items: center; }
+.builder-colour-row input[type="color"] { width: 40px; height: 34px; padding: 2px; border-radius: 8px; flex: none; }
+.builder-colour-row input[type="text"] { flex: 1; min-width: 0; font-family: ui-monospace, monospace; }
+.builder-colour-problem { color: #a12a2a; font-size: 12px; line-height: 1.4; }

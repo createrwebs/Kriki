@@ -1,3 +1,4 @@
+import { colourProblems } from "./colors.js";
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const RESERVED = new Set([
@@ -209,7 +210,20 @@ export function validateBlueprint(blueprint, catalog) {
     text(blueprint.shared.brand, 1, 80, "shared.brand");
     text(blueprint.shared.footer, 0, 240, "shared.footer");
   }
-  if (object(blueprint.theme, ["palette", "font", "radius"], "theme"))
+  if (
+    object(
+      blueprint.theme,
+      Object.hasOwn(blueprint.theme ?? {}, "custom")
+        ? ["palette", "font", "radius", "custom"]
+        : ["palette", "font", "radius"],
+      "theme",
+    )
+  ) {
+    if (Object.hasOwn(blueprint.theme, "custom")) {
+      if (object(blueprint.theme.custom, ["accent", "background", "text"], "theme.custom"))
+        for (const [key, message] of Object.entries(colourProblems(blueprint.theme.custom)))
+          fail(`theme.custom.${key}`, message);
+    }
     for (const [key, values] of Object.entries({
       palette: catalog.palettes,
       font: catalog.fonts,
@@ -220,6 +234,7 @@ export function validateBlueprint(blueprint, catalog) {
         !Object.hasOwn(values, blueprint.theme[key])
       )
         fail(`theme.${key}`, "Choose an available theme value.");
+  }
   if (list(blueprint.pages, 1, 5, "pages"))
     blueprint.pages.forEach((page, p) => {
       const path = `pages.${p}`;
@@ -312,7 +327,9 @@ export function editBlueprint(blueprint, operation) {
       patch(next, operation.patch, ["title", "summary"]);
       break;
     case "update-theme":
-      patch(next.theme, operation.patch, ["palette", "font", "radius"]);
+      patch(next.theme, operation.patch, ["palette", "font", "radius", "custom"]);
+      // Choosing a ready-made palette or switching brand colours off removes the custom set.
+      if (next.theme.custom === null) delete next.theme.custom;
       break;
     case "update-shared":
       patch(next.shared, operation.patch, ["brand", "footer"]);

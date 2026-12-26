@@ -276,4 +276,13 @@ return [
     'Ends' => 'Ends',
     'Use letters A to Z, numbers, - or _ only.' => 'Use letters A to Z, numbers, - or _ only.',
     'This shop already has that code.' => 'This shop already has that code.',
+    'Email me when stock falls to (empty for never)' => 'Email me when stock falls to (empty for never)',
+    'Category (optional)' => 'Category (optional)',
+    'e.g. Shirts' => 'e.g. Shirts',
+    'e.g. Size: S, M, L (one kind per line, such as Colour: white, black)' => 'e.g. Size: S, M, L (one kind per line, such as Colour: white, black)',
+    'Sold out' => 'Sold out',
+    'Running low' => 'Running low',
+    'Up to 3 kinds of choice per product, such as size, colour and pattern.' => 'Up to 3 kinds of choice per product, such as size, colour and pattern.',
+    'Too many combinations. Keep it to :max or fewer, such as 10 sizes and 10 colours.' => 'Too many combinations. Keep it to :max or fewer, such as 10 sizes and 10 colours.',
+    'Search products' => 'Search products',
 ];

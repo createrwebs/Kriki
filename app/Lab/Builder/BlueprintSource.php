@@ -22,12 +22,13 @@ final class BlueprintSource
                 'dependencies' => ['react' => '19.1.1', 'react-dom' => '19.1.1'],
                 'devDependencies' => ['vite' => '^7.0.0'],
             ]),
-            'index.html' => '<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'.e($blueprint['title']).'</title><link rel="preconnect" href="https://fonts.bunny.net"><link href="https://fonts.bunny.net/css?family=sora:400,500,600,700&amp;display=swap" rel="stylesheet"></head><body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>'."\n",
+            'index.html' => '<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'.e($blueprint['title']).'</title>'.$this->fontLink($blueprint['theme']['font']).'</head><body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>'."\n",
             'vite.config.js' => "export default { build: { target: 'es2022' } }\n",
             'src/main.jsx' => "import React from 'react'\nimport { createRoot } from 'react-dom/client'\nimport App from './App.jsx'\nimport './krikkit-site/site.css'\nimport './index.css'\ncreateRoot(document.getElementById('root')).render(<App />)\n",
             'src/App.jsx' => file_get_contents(resource_path('builder/generated-app.jsx')),
             'src/index.css' => "*{box-sizing:border-box}body{margin:0}button,input,textarea,select{font:inherit}h1,h2,h3,p{margin:0}a{color:inherit}#root>.bp-site{min-height:100vh;border:0;border-radius:0;font-size:16px}#root>.bp-site .bp-header,#root>.bp-site .bp-section,#root>.bp-site .bp-footer{padding-inline:max(24px,calc((100vw - 1100px)/2))}#root>.bp-site .bp-header nav a{font-size:14px}\n",
             'src/krikkit-site/SitePage.jsx' => file_get_contents(resource_path('js/builder/SitePage.jsx')),
+            'src/krikkit-site/colors.js' => file_get_contents(resource_path('js/builder/colors.js')),
             'src/krikkit-site/site.css' => file_get_contents(resource_path('js/builder/site.css')),
             'src/krikkit-site/site.json' => $this->json($public),
             'src/krikkit-site/catalog.json' => $this->json($catalog),
@@ -45,6 +46,17 @@ final class BlueprintSource
         }
 
         return ['manifest' => $manifest, 'files' => $files];
+    }
+
+    /** The web font the chosen typography needs; system fonts need none. */
+    private function fontLink(string $font): string
+    {
+        $family = (new TemplateCatalog)->all()['font_files'][$font] ?? null;
+        if (! is_string($family) || preg_match('/^[a-z0-9-]+:[0-9,]+$/D', $family) !== 1) {
+            return '';
+        }
+
+        return '<link rel="preconnect" href="https://fonts.bunny.net"><link href="https://fonts.bunny.net/css?family='.$family.'&amp;display=swap" rel="stylesheet">';
     }
 
     private function json(array $value, bool $pretty = true): string

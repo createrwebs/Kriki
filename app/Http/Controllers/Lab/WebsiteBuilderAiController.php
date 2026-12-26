@@ -86,6 +86,7 @@ final class WebsiteBuilderAiController extends Controller
                 foreach (['form' => '[widget:form]', 'news' => '[widget:news]', 'cart' => '[widget:cart]'] as $widget => $marker) {
                     if (str_contains($text, $marker)) $widgets[$widget] = true;
                 }
+                if (($section['type'] ?? null) === 'booking') $widgets['booking'] = true;
             }
         }
 
@@ -399,9 +400,11 @@ STRICT SCHEMA RULES:
    - type "cards": variant "default"
    - type "text": variant "default"
    - type "cta": variant "default"
+   - type "booking": variant "default" (a live booking widget; keep `items` empty)
 7. Each section has `id` (UUID), `type`, `variant`, `heading` (<=120 chars), `body` (<=2000 chars), and `items` (0 to 6 items, each `{id, title, body}`).
 8. PRESERVE existing image tags inside `section.body` such as `[Hero Image: ...]` or `[Section Image: ...]` unless the user explicitly asks to remove or replace them.
 9. WIDGET CONVENTIONS:
+   - Booking Widget: when the brief mentions appointments, reservations, queues or booking (จอง, นัด, คิว), add a section with `type` "booking", a short `heading` and `body`, and empty `items`. Visitors pick a service, a day and a free time there; the owner sets services and opening hours in the backend, so never list times or prices in it.
    - Custom Form Widget: set section `type` to "cta", include `[widget:form]` in `heading`, and make each item in `items` a form field where `title` is the field label and `body` starts with `[type:text]`, `[type:tel]`, `[type:email]`, `[type:select] ตัวเลือก: A, B, C`, `[type:date]`, `[type:file]`, or `[type:textarea]`.
    - News/Articles Widget: set section `type` to "cards", include `[widget:news]` in `heading`, and populate `items` with news headlines & summaries.
    - Product/Cart/Pricing Widget: set section `type` to "cards", include `[widget:cart]` in `heading`, and populate `items` with product names + prices in `title` and details in `body`.

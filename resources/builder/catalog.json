@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "kinds": [
-    {"id":"business","label":"เว็บไซต์ธุรกิจ","description":"แนะนำธุรกิจ บริการ และช่องทางติดต่อ","template_ids":["business-studio"]},
+    {"id":"business","label":"เว็บไซต์ธุรกิจ","description":"แนะนำธุรกิจ บริการ และช่องทางติดต่อ","template_ids":["business-studio","booking-clinic"]},
     {"id":"ecommerce","label":"ร้านค้าออนไลน์","description":"ออกแบบหน้าร้านตัวอย่าง ยังไม่รับคำสั่งซื้อหรือชำระเงิน","template_ids":["storefront-demo"]},
     {"id":"portfolio","label":"ผลงาน","description":"เล่าแนวคิดและรวบรวมผลงาน","template_ids":["portfolio-editorial"]},
     {"id":"blog","label":"บล็อก","description":"ออกแบบบทความตัวอย่าง ยังไม่มีระบบเผยแพร่ CMS","template_ids":["blog-journal"]},
@@ -28,7 +28,8 @@
     {"id":"feature-grid","label":"จุดเด่น","variants":["default"]},
     {"id":"text","label":"เนื้อหา","variants":["default"]},
     {"id":"cta","label":"ข้อความชวนไปต่อ","variants":["default"]},
-    {"id":"cards","label":"การ์ดเนื้อหา","variants":["default"]}
+    {"id":"cards","label":"การ์ดเนื้อหา","variants":["default"]},
+    {"id":"booking","label":"จองคิว","variants":["default"]}
   ],
   "templates":[
     {
@@ -73,6 +74,15 @@
         {"title":"รายละเอียดตัวอย่าง","route":"/product-detail","sections":[{"type":"text","variant":"default","heading":"สมุดสีใบไม้","body":"รายละเอียดสินค้าสมมติสำหรับดูการจัดข้อความ แทนที่ด้วยข้อมูลที่ตรวจสอบได้ก่อนนำไปใช้จริง หน้านี้ยังซื้อสินค้าไม่ได้","items":[]}]},
         {"title":"ตะกร้าตัวอย่าง","route":"/cart","sections":[{"type":"text","variant":"default","heading":"พื้นที่ออกแบบหน้าตะกร้า","body":"หน้านี้เป็นเพียงแบบร่าง ไม่มีรายการสินค้าที่บันทึกหรือการคำนวณยอดซื้อ","items":[]}]},
         {"title":"ชำระเงินตัวอย่าง","route":"/checkout","sections":[{"type":"text","variant":"default","heading":"แบบร่างหน้าชำระเงิน","body":"ยังไม่เชื่อมระบบชำระเงิน ไม่รับข้อมูลบัตรหรือข้อมูลลูกค้า และไม่สร้างคำสั่งซื้อหรือใบเสร็จ","items":[]}]}
+      ]
+    },
+    {
+      "id":"booking-clinic","label":"จองคิวออนไลน์","description":"เว็บตัวอย่างสำหรับร้านหรือคลินิกที่รับนัด ข้อความทั้งหมดเป็นตัวอย่าง ส่วนจองคิวเลือกวันและเวลาว่างได้จริงเมื่อตั้งบริการและเวลาเปิดในหลังบ้านแล้ว","kinds":["business","other"],
+      "pages":[
+        {"title":"Home","route":"/","sections":[{"type":"hero","variant":"split","heading":"จองเวลาได้ในไม่กี่ขั้นตอน","body":"แนะนำร้านหรือคลินิกของคุณสั้น ๆ ว่าดูแลใคร และทำไมควรมาหาคุณ","items":[]},{"type":"feature-grid","variant":"default","heading":"ทำไมลูกค้าเลือกเรา","body":"ข้อความตัวอย่าง เปลี่ยนเป็นจุดเด่นของร้านคุณ","items":[{"title":"เลือกเวลาเองได้","body":"ดูเวลาว่างและจองได้ตลอด 24 ชั่วโมง"},{"title":"ยืนยันทางอีเมล","body":"ได้รับรายละเอียดนัดและลิงก์ยกเลิกทันที"},{"title":"ทีมที่ใส่ใจ","body":"เล่าความเชี่ยวชาญหรือประสบการณ์ของทีม"}]},{"type":"booking","variant":"default","heading":"จองคิว","body":"เลือกบริการ วัน และเวลาที่สะดวก","items":[]}]},
+        {"title":"บริการ","route":"/services","sections":[{"type":"cards","variant":"default","heading":"บริการของเรา","body":"รายการตัวอย่าง ใส่ชื่อบริการ ระยะเวลา และราคาของคุณ","items":[{"title":"บริการที่ 1","body":"60 นาที · อธิบายสั้น ๆ ว่าได้อะไร"},{"title":"บริการที่ 2","body":"30 นาที · อธิบายสั้น ๆ ว่าได้อะไร"}]}]},
+        {"title":"จองคิว","route":"/booking","sections":[{"type":"booking","variant":"default","heading":"เลือกเวลาที่สะดวก","body":"จองแล้วจะได้รับอีเมลยืนยันพร้อมลิงก์สำหรับยกเลิก","items":[]}]},
+        {"title":"ติดต่อ","route":"/contact","sections":[{"type":"cta","variant":"default","heading":"สอบถามเพิ่มเติม [widget:form]","body":"ฝากคำถามไว้ แล้วเราจะติดต่อกลับ","items":[{"title":"ชื่อ","body":"[type:text] ชื่อของคุณ"},{"title":"เบอร์โทร","body":"[type:tel] 08x-xxx-xxxx"},{"title":"คำถาม","body":"[type:textarea] พิมพ์คำถามของคุณ"}]}]}
       ]
     }
   ]

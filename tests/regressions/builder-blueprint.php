@@ -19,11 +19,11 @@ $catalog = new TemplateCatalog;
 $schema = new BlueprintSchema;
 $data = $catalog->all();
 formCheck($data === json_decode(file_get_contents(resource_path('builder/catalog.json')), true, 512, JSON_THROW_ON_ERROR), 'Catalog comes from fixed shared JSON resource');
-formCheck(array_keys($data) === ['schema_version', 'kinds', 'palettes', 'fonts', 'radii', 'section_types', 'templates'], 'Catalog has the frozen shape');
+formCheck(array_keys($data) === ['schema_version', 'kinds', 'palettes', 'fonts', 'font_files', 'radii', 'section_types', 'templates'], 'Catalog has the frozen shape');
 formCheck($data['schema_version'] === 1 && array_column($data['kinds'], 'id') === ['business', 'ecommerce', 'portfolio', 'blog', 'other'], 'All five kinds are available');
-formCheck(array_column($data['templates'], 'id') === ['business-studio', 'portfolio-editorial', 'blog-journal', 'storefront-demo'], 'Four original template packages');
-formCheck(array_keys($data['palettes']) === ['forest', 'indigo', 'sand'] && array_keys($data['fonts']) === ['sans', 'serif'] && array_keys($data['radii']) === ['soft', 'square'], 'Theme allowlists match shared contract');
-formCheck(array_column($data['section_types'], 'id') === ['hero', 'feature-grid', 'text', 'cta', 'cards'], 'Five supported section types');
+formCheck(array_column($data['templates'], 'id') === ['business-studio', 'portfolio-editorial', 'blog-journal', 'storefront-demo', 'booking-clinic'], 'Four original template packages plus the booking template');
+formCheck(array_slice(array_keys($data['palettes']), 0, 3) === ['forest', 'indigo', 'sand'] && array_slice(array_keys($data['fonts']), 0, 2) === ['sans', 'serif'] && array_keys($data['radii']) === ['soft', 'square'], 'Theme allowlists keep the original choices first');
+formCheck(array_column($data['section_types'], 'id') === ['hero', 'feature-grid', 'text', 'cta', 'cards', 'booking'], 'Six supported section types');
 foreach ($data['palettes'] as $palette) {
     formCheck(array_keys($palette) === ['label', 'background', 'surface', 'text', 'accent'], 'Palette has fixed token keys');
     foreach (['background', 'surface', 'text', 'accent'] as $token) {

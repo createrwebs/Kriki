@@ -36,7 +36,7 @@ final class DraftMaterializer
                 }
                 app(EntitlementGate::class)->assertQuota($owner, EntitlementCatalog::PROJECTS);
                 $projectUuid = ConstrainedUuid::v4();
-                $compiled = (new BlueprintSource)->compile($draft->blueprint, $draft->uuid, $revision, url('/api/site-forms/'.$projectUuid));
+                $compiled = (new BlueprintSource)->compile($draft->blueprint, $draft->uuid, $revision, SiteEndpoints::for($projectUuid));
                 $project = new LabProject([
                     'uuid' => $projectUuid, 'user_id' => $owner->id, 'title' => $draft->blueprint['title'],
                     'project_type' => 'react', 'workspace_status' => 'pending', 'stack' => SiteWorkspace::STACK,

@@ -24,12 +24,17 @@ class PaypalWebhookController extends Controller
             return response('invalid payload', 400);
         }
 
-        $store->recordEvent(
+        $recorded = $store->recordEvent(
             PaymentCatalog::PAYPAL,
             (string) ($event['event_type'] ?? 'unknown'),
             isset($event['id']) ? (string) $event['id'] : null,
             $event,
         );
+
+        // A 5xx makes the provider send the event again later instead of dropping it.
+        if ($recorded->status === \App\Finance\WebhookApplyStatus::Failed) {
+            return response('could not apply event', 500);
+        }
 
         return response('ok', 200);
     }

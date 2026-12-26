@@ -128,7 +128,34 @@ final class WebhookApplicator
             : (is_array($unit['amount'] ?? null) ? $unit['amount'] : []);
 
         return match (true) {
-            in_array($type, ['CHECKOUT.ORDER.APPROVED', 'PAYMENT.CAPTURE.COMPLETED', 'PAYMENT.SALE.COMPLETED'], true) => $this->applyCheckout($event, $resource, [
+            // The buyer approved the order but no money has moved yet: record it, grant nothing.
+            $type === 'CHECKOUT.ORDER.APPROVED' => $this->applyCheckout($event, $resource, [
+                'provider_invoice_id' => $this->string($resource['id'] ?? null),
+                'amount' => (float) ($amountBag['value'] ?? 0),
+                'currency' => strtoupper((string) ($amountBag['currency_code'] ?? 'USD')),
+                'status' => InvoiceStatus::Open,
+                'email' => $this->string($resource['payer']['email_address'] ?? null),
+                'public_id' => $this->paypalCustom($unit['custom_id'] ?? null)['user'],
+                'metadata' => $this->paypalPackMeta($unit, $resource),
+                'interval' => $this->intervalFromPaypal($unit, $resource),
+                'description' => $type,
+                'paid' => false,
+            ]),
+            // Money captured: this is the moment the plan is granted. Keyed by the order id so
+            // the approval and the capture land on one invoice, whichever arrives first.
+            $type === 'PAYMENT.CAPTURE.COMPLETED' => $this->applyCheckout($event, $resource, [
+                'provider_invoice_id' => $this->string($resource['supplementary_data']['related_ids']['order_id'] ?? null)
+                    ?? $this->string($resource['id'] ?? null),
+                'provider_payment_id' => $this->string($resource['id'] ?? null),
+                'amount' => (float) ($amountBag['value'] ?? 0),
+                'currency' => strtoupper((string) ($amountBag['currency_code'] ?? 'USD')),
+                'status' => InvoiceStatus::Paid,
+                'public_id' => $this->paypalCustom($resource['custom_id'] ?? null)['user'],
+                'metadata' => $this->paypalCustom($resource['custom_id'] ?? null)['meta'],
+                'interval' => $this->paypalCustom($resource['custom_id'] ?? null)['interval'] ?? BillingInterval::Monthly,
+                'description' => $type,
+            ]),
+            $type === 'PAYMENT.SALE.COMPLETED' => $this->applyCheckout($event, $resource, [
                 'provider_invoice_id' => $this->firstFilled($resource, ['id'])
                     ?? $this->string($unit['invoice_id'] ?? null),
                 'amount' => (float) ($amountBag['value'] ?? 0),
@@ -161,9 +188,14 @@ final class WebhookApplicator
                 'paid' => false,
                 'past_due' => true,
             ]),
-            in_array($type, ['PAYMENT.CAPTURE.REFUNDED', 'PAYMENT.SALE.REFUNDED'], true) => $this->refundInvoice(
+            $type === 'PAYMENT.CAPTURE.REFUNDED' => $this->refundInvoice(
                 PaymentCatalog::PAYPAL,
-                $this->string($resource['id'] ?? $resource['invoice_id'] ?? null),
+                $this->string($resource['supplementary_data']['related_ids']['order_id'] ?? null),
+                $this->paypalRefundedCapture($resource),
+            ),
+            $type === 'PAYMENT.SALE.REFUNDED' => $this->refundInvoice(
+                PaymentCatalog::PAYPAL,
+                $this->string($resource['sale_id'] ?? $resource['invoice_id'] ?? $resource['id'] ?? null),
             ),
             default => ['status' => WebhookApplyStatus::Ignored],
         };
@@ -184,7 +216,7 @@ final class WebhookApplicator
         $plan = $this->findPlan([
             'plan_public_id' => $metadata['plan_public_id'] ?? $metadata['pack_public_id'] ?? null,
             'plan_slug' => $metadata['plan_slug'] ?? $metadata['pack_slug'] ?? null,
-        ]);
+        ]) ?? $this->planOnInvoice($event->driver, $facts['provider_invoice_id'] ?? null);
 
         $paid = ($facts['status'] ?? InvoiceStatus::Paid) === InvoiceStatus::Paid && ($facts['paid'] ?? true);
         $invoice = $this->upsertInvoice([
@@ -194,6 +226,7 @@ final class WebhookApplicator
             'driver' => $event->driver,
             'provider_invoice_id' => $facts['provider_invoice_id'] ?? $event->provider_event_id ?? $event->public_id,
             'provider_subscription_id' => $facts['provider_subscription_id'] ?? null,
+            'provider_payment_id' => $facts['provider_payment_id'] ?? null,
             'amount' => $facts['amount'] ?? 0,
             'currency' => $facts['currency'] ?? 'USD',
             'status' => $facts['status'] ?? InvoiceStatus::Paid,
@@ -285,16 +318,15 @@ final class WebhookApplicator
     /**
      * @return array{status: WebhookApplyStatus, invoice: Invoice|null}
      */
-    private function refundInvoice(string $driver, ?string $providerInvoiceId): array
+    private function refundInvoice(string $driver, ?string $providerInvoiceId, ?string $providerPaymentId = null): array
     {
-        if (blank($providerInvoiceId)) {
-            return ['status' => WebhookApplyStatus::Ignored, 'invoice' => null];
+        $invoice = null;
+        if (filled($providerPaymentId)) {
+            $invoice = Invoice::query()->where('driver', $driver)->where('provider_payment_id', $providerPaymentId)->first();
         }
-
-        $invoice = Invoice::query()
-            ->where('driver', $driver)
-            ->where('provider_invoice_id', $providerInvoiceId)
-            ->first();
+        if ($invoice === null && filled($providerInvoiceId)) {
+            $invoice = Invoice::query()->where('driver', $driver)->where('provider_invoice_id', $providerInvoiceId)->first();
+        }
 
         if ($invoice === null) {
             return ['status' => WebhookApplyStatus::Ignored, 'invoice' => null];
@@ -302,10 +334,75 @@ final class WebhookApplicator
 
         $invoice->forceFill([
             'status' => InvoiceStatus::Refunded,
-            'refunded_at' => now(),
+            'refunded_at' => $invoice->refunded_at ?? now(),
         ])->save();
 
-        return ['status' => WebhookApplyStatus::Applied, 'invoice' => $invoice];
+        $this->revokeIfLatest($invoice);
+
+        return ['status' => WebhookApplyStatus::Applied, 'invoice' => $invoice, 'entitlement' => $invoice->user?->entitlement];
+    }
+
+    /** A refund takes the plan back unless the buyer has paid again since that payment. */
+    private function revokeIfLatest(Invoice $invoice): void
+    {
+        $entitlement = $invoice->user?->entitlement;
+        if ($entitlement === null || $invoice->paid_at === null || $entitlement->entitlement_plan_id !== $invoice->entitlement_plan_id) {
+            return;
+        }
+
+        $paidSince = Invoice::query()
+            ->where('user_id', $invoice->user_id)
+            ->where('status', InvoiceStatus::Paid)
+            ->where('paid_at', '>=', $invoice->paid_at)
+            ->whereKeyNot($invoice->getKey())
+            ->exists();
+
+        if (! $paidSince) {
+            $entitlement->forceFill(['status' => SubscriptionStatus::Canceled, 'ends_at' => now()])->save();
+        }
+    }
+
+    private function planOnInvoice(string $driver, ?string $providerInvoiceId): ?EntitlementPlan
+    {
+        if (blank($providerInvoiceId)) {
+            return null;
+        }
+
+        return Invoice::query()->where('driver', $driver)->where('provider_invoice_id', $providerInvoiceId)->first()?->plan;
+    }
+
+    /**
+     * PayPal custom_id is "user_public_id" or "user_public_id:plan_slug:interval".
+     *
+     * @return array{user: ?string, meta: array<string, string>, interval: ?BillingInterval}
+     */
+    private function paypalCustom(mixed $customId): array
+    {
+        $parts = explode(':', (string) $this->string($customId));
+        $slug = $this->string($parts[1] ?? null);
+        $interval = match ($parts[2] ?? null) {
+            'month', 'monthly' => BillingInterval::Monthly,
+            'year', 'yearly' => BillingInterval::Yearly,
+            default => null,
+        };
+
+        return [
+            'user' => $this->string($parts[0] ?? null),
+            'meta' => array_filter(['plan_slug' => $slug, 'interval' => $interval?->value]),
+            'interval' => $interval,
+        ];
+    }
+
+    /** @param  array<string, mixed>  $refund */
+    private function paypalRefundedCapture(array $refund): ?string
+    {
+        foreach ($refund['links'] ?? [] as $link) {
+            if (($link['rel'] ?? '') === 'up' && preg_match('~/captures/([A-Za-z0-9-]+)$~', (string) ($link['href'] ?? ''), $match)) {
+                return $match[1];
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -322,8 +419,12 @@ final class WebhookApplicator
             : null;
 
         if ($existing !== null) {
-            if ($existing->status === InvoiceStatus::Refunded) {
+            if ($existing->status === InvoiceStatus::Refunded
+                || ($existing->status === InvoiceStatus::Paid && ($attrs['status'] ?? null) === InvoiceStatus::Open)) {
                 unset($attrs['status'], $attrs['paid_at']);
+            }
+            foreach (['provider_payment_id', 'entitlement_plan_id', 'user_id', 'user_entitlement_id'] as $keep) {
+                if (($attrs[$keep] ?? null) === null) unset($attrs[$keep]);
             }
             $existing->fill($attrs)->save();
 

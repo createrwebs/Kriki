@@ -16,4 +16,12 @@ return [
         'mode' => env('PAYPAL_MODE', 'test'),
     ],
 
+    // Manual PromptPay transfer shown on the plan checkout page. Hidden unless an id is set
+    // and the plan is priced in THB. Payments made this way are confirmed by hand by an admin.
+    'promptpay' => [
+        'id' => env('PROMPTPAY_ID'),
+        'name' => env('PROMPTPAY_NAME', ''),
+        'note' => env('PROMPTPAY_NOTE', ''),
+    ],
+
 ];

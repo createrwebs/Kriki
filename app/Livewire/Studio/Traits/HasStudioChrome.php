@@ -28,7 +28,7 @@ trait HasStudioChrome
         return [
             'site' => app(SiteSettings::class),
             'user' => $user,
-            'planTitle' => $user?->entitlement?->plan?->title ?: __('dashboard.Free'),
+            'planTitle' => ($user ? app(\App\Entitlement\EntitlementGate::class)->planFor($user)->title : null) ?: __('dashboard.Free'),
             'packOffer' => $this->packOffer(),
             'canExport' => $user?->entitled(EntitlementCatalog::ADVANCED_EXPORT) ?? false,
         ];
@@ -48,7 +48,7 @@ trait HasStudioChrome
             return null;
         }
 
-        $current = auth()->user()?->entitlement?->plan;
+        $current = auth()->user() ? app(\App\Entitlement\EntitlementGate::class)->planFor(auth()->user()) : null;
 
         if ($this->packIsOpen($current)) {
             $next = $catalog->first(fn (EntitlementPlan $plan): bool => $plan->slug === 'pro')

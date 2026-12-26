@@ -21,6 +21,9 @@ use InvalidArgumentException;
  */
 final class BookingCalendar
 {
+    /** How long a booking whose deposit is due holds its time. */
+    public const DEPOSIT_HOLD_MINUTES = 45;
+
     private const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
     /**
@@ -86,6 +89,8 @@ final class BookingCalendar
             if ($slot === null) throw new NotAnOfferedTime;
             if ($slot['left'] < 1) throw new SlotTaken;
             $staff = isset($slot['staff']) ? $this->pickStaff($project, $slot['staff'], $local) : null;
+            // A deposit is asked for only when the site can take it through Stripe; until it is paid the time is held, not kept.
+            $deposit = $service->deposit_satang > 0 && $project->shopSettingsOrDefault()->acceptsStripe() ? $service->deposit_satang : null;
 
             $booking = $project->bookings()->create([
                 'booking_service_id' => $service->id,
@@ -98,7 +103,10 @@ final class BookingCalendar
                 'phone' => $customer['phone'],
                 'email' => $customer['email'] ?? null,
                 'note' => $customer['note'] ?? null,
-                'status' => $project->bookingSettingsOrDefault()->auto_confirm ? 'confirmed' : 'pending',
+                'status' => $deposit ? 'awaiting_deposit' : ($project->bookingSettingsOrDefault()->auto_confirm ? 'confirmed' : 'pending'),
+                'deposit_satang' => $deposit,
+                'deposit_status' => $deposit ? 'due' : null,
+                'deposit_due_at' => $deposit ? now()->addMinutes(self::DEPOSIT_HOLD_MINUTES) : null,
                 // Replaced below by the booking's lasting token, which needs the new id.
                 'cancel_token_hash' => self::hashToken(Str::random(48)),
                 'ip_hash' => $ipHash,

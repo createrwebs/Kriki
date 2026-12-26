@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Lab\Booking\BookingDeposits;
+use App\Lab\Booking\DepositNotDue;
 use App\Http\Controllers\Controller;
 use App\Lab\Booking\BookingCalendar;
 use App\Lab\Booking\NotAnOfferedTime;
@@ -35,6 +37,7 @@ final class SiteBookingController extends Controller
                 'description' => $service->description,
                 'duration_min' => $service->duration_min,
                 'price' => $service->price_satang === null ? null : $service->price_satang / 100,
+                'deposit' => $service->deposit_satang > 0 && $project->shopSettingsOrDefault()->acceptsStripe() ? $service->deposit_satang / 100 : null,
                 'staff' => $this->calendar->staffFor($project, $service)->map(fn ($person) => ['id' => $person->id, 'name' => $person->name])->values(),
             ])->values(),
             'timezone' => $project->bookingSettingsOrDefault()->timezone,
@@ -91,15 +94,59 @@ final class SiteBookingController extends Controller
             return response()->json(['message' => 'เวลานี้มีคนจองแล้ว กรุณาเลือกเวลาอื่น'], 409);
         }
 
-        if (filled($booking->email)) Mail::to($booking->email)->queue(new BookingConfirmedMail($booking, $token));
-        if (filled($project->user?->email)) Mail::to($project->user)->queue(new BookingReceivedMail($booking));
+        // A booking that waits for its deposit is not kept yet: its emails go out when Stripe confirms the payment.
+        if ($booking->status !== 'awaiting_deposit') {
+            if (filled($booking->email)) Mail::to($booking->email)->queue(new BookingConfirmedMail($booking, $token));
+            if (filled($project->user?->email)) Mail::to($project->user)->queue(new BookingReceivedMail($booking));
+        }
 
         return response()->json(['ok' => true, 'booking' => [
             'service' => $booking->service_name,
             'staff' => $booking->staff_name,
             'start' => $start->toIso8601String(),
             'status' => $booking->status,
+            ...($booking->status === 'awaiting_deposit' ? [
+                'deposit' => $booking->deposit_satang / 100,
+                'deposit_due_at' => $booking->deposit_due_at->toIso8601String(),
+                'token' => $token,
+            ] : []),
         ]], 201);
+    }
+
+    /** Sends the customer to Stripe to pay the deposit. The token is the one their booking answer carried. */
+    public function deposit(Request $request, LabProject $project, BookingDeposits $deposits): JsonResponse
+    {
+        $input = $request->validate(['token' => ['required', 'string', 'size:48'], 'return_url' => ['required', 'string', 'max:500', 'url:https,http']]);
+        $booking = $this->calendar->findByToken($input['token']);
+        abort_if($booking === null || $booking->lab_project_id !== $project->id, 404, 'ไม่พบการจองนี้');
+        $origin = rtrim((string) $request->header('Origin', ''), '/');
+        if ($origin === '' || ! (str_starts_with($input['return_url'], $origin.'/') || $input['return_url'] === $origin)) {
+            throw ValidationException::withMessages(['return_url' => 'The return address is not on this site.']);
+        }
+
+        try {
+            return response()->json(['url' => $deposits->startCheckout($booking, $input['return_url'])]);
+        } catch (DepositNotDue) {
+            return response()->json(['message' => $booking->deposit_status === 'paid' ? 'ชำระมัดจำแล้ว' : 'หมดเวลาชำระมัดจำแล้ว กรุณาจองใหม่'], 409);
+        } catch (\RuntimeException) {
+            return response()->json(['message' => 'เปิดหน้าชำระเงินไม่สำเร็จ ลองอีกครั้ง'], 502);
+        }
+    }
+
+    /** Where a customer's booking stands, for the page they come back to after paying. */
+    public function booking(Request $request, LabProject $project): JsonResponse
+    {
+        $booking = $this->calendar->findByToken((string) $request->query('token', ''));
+        abort_if($booking === null || $booking->lab_project_id !== $project->id, 404, 'ไม่พบการจองนี้');
+
+        return response()->json(['booking' => [
+            'service' => $booking->service_name,
+            'staff' => $booking->staff_name,
+            'start' => $booking->starts_at->setTimezone($project->bookingSettingsOrDefault()->timezone)->toIso8601String(),
+            'status' => $booking->status,
+            'deposit' => $booking->deposit_satang === null ? null : $booking->deposit_satang / 100,
+            'deposit_status' => $booking->deposit_status,
+        ]]);
     }
 
     private function service(LabProject $project, int $id): BookingService

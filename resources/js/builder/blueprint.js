@@ -1,3 +1,4 @@
+import { labelProblem, linkProblem, LINK_LABEL_MAX, LINK_HREF_MAX } from "./links.js";
 import { colourProblems } from "./colors.js";
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -117,6 +118,7 @@ export function createBlueprint(
           title: item.title,
           body: item.body,
         })),
+        ...(section.action ? { action: { label: section.action.label, href: section.action.href } } : {}),
       })),
     })),
   };
@@ -126,6 +128,7 @@ export function validateBlueprint(blueprint, catalog) {
   const errors = {};
   const ids = new Set();
   const routes = new Set();
+  const actions = [];
   const fail = (path, message) => {
     if (!Object.hasOwn(errors, path))
       Object.defineProperty(errors, path, { value: message, enumerable: true });
@@ -274,11 +277,15 @@ export function validateBlueprint(blueprint, catalog) {
           if (
             !object(
               section,
-              ["id", "type", "variant", "heading", "body", "items"],
+              Object.hasOwn(section ?? {}, "action")
+                ? ["id", "type", "variant", "heading", "body", "items", "action"]
+                : ["id", "type", "variant", "heading", "body", "items"],
               sp,
             )
           )
             return;
+          if (Object.hasOwn(section, "action"))
+            actions.push([`${sp}.action`, section.action]);
           identity(section.id, `${sp}.id`);
           const type = catalog.section_types.find((t) => t.id === section.type);
           if (!type) fail(`${sp}.type`, "Choose an available section.");
@@ -301,7 +308,28 @@ export function validateBlueprint(blueprint, catalog) {
     !blueprint.pages.some((p) => p?.navigation === true)
   )
     fail("pages", "Keep at least one page in navigation.");
+  for (const [path, action] of actions) {
+    if (!object(action, ["label", "href"], path)) continue;
+    const label = labelProblem(action.label);
+    if (label) fail(`${path}.label`, label);
+    const href = linkProblem(action.href, [...routes]);
+    if (href) fail(`${path}.href`, href);
+  }
   return errors;
+}
+
+/** Keep buttons pointing at a page that moved, and drop buttons to a page that is gone. */
+function retargetActions(blueprint, from, to) {
+  for (const p of blueprint.pages)
+    for (const section of p.sections) {
+      const href = section.action?.href;
+      if (typeof href !== "string") continue;
+      const hash = href.indexOf("#");
+      const path = hash === -1 ? href : href.slice(0, hash);
+      if (path !== from) continue;
+      if (to === null) delete section.action;
+      else section.action.href = to + (hash === -1 ? "" : href.slice(hash));
+    }
 }
 
 export function editBlueprint(blueprint, operation) {
@@ -359,6 +387,7 @@ export function editBlueprint(blueprint, operation) {
       if (!page || page === next.pages[0])
         throw new Error("Home cannot be removed.");
       next.pages = next.pages.filter((p) => p.id !== page.id);
+      retargetActions(next, page.route, null);
       break;
     case "move-page":
       move(next.pages, next.pages.indexOf(page), operation.to, 1);
@@ -370,7 +399,11 @@ export function editBlueprint(blueprint, operation) {
         operation.patch.route !== "/"
       )
         throw new Error("Home path is /.");
-      patch(page, operation.patch, ["title", "route", "navigation"]);
+      {
+        const before = page?.route;
+        patch(page, operation.patch, ["title", "route", "navigation"]);
+        if (before !== undefined && page.route !== before) retargetActions(next, before, page.route);
+      }
       break;
     case "add-section":
       if (!page || page.sections.length >= 12)
@@ -424,6 +457,17 @@ export function editBlueprint(blueprint, operation) {
         ["variant", "heading", "body", "items"],
       );
       break;
+    case "set-section-action": {
+      const section = page?.sections.find((s) => s.id === operation.sectionId);
+      if (!section) throw new Error("Unsupported edit.");
+      if (operation.action === null) delete section.action;
+      else
+        section.action = {
+          label: String(operation.action?.label ?? "").slice(0, LINK_LABEL_MAX),
+          href: String(operation.action?.href ?? "").trim().slice(0, LINK_HREF_MAX),
+        };
+      break;
+    }
     case "add-widget": {
       if (!page || page.sections.length >= 12)
         throw new Error("A page can have up to twelve sections.");

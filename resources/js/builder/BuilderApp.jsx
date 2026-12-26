@@ -10,6 +10,7 @@ import {
 } from "./blueprint.js";
 import { builderRequest } from "./transport.js";
 import { themeColours } from "./colors.js";
+import { anchorFor, labelProblem, linkProblem } from "./links.js";
 import { BlueprintPreview } from "./BlueprintPreview.jsx";
 
 function Field({
@@ -72,6 +73,76 @@ function fieldLabel(path, blueprint) {
     .filter(Boolean)
     .join(", ");
   return `${location}: ${{ route: "page path", navigation: "navigation visibility", title: "title", heading: "heading", body: "description", variant: "layout", type: "section type", id: "identity", items: "items", sections: "sections" }[key] || "details"}`;
+}
+
+/** Picks where a section's button goes: a page, a section, a phone number, an email or an https page. */
+function ActionEditor({ blueprint, section, onChange }) {
+  const action = section.action ?? null;
+  const href = action?.href ?? "";
+  const kind = !action
+    ? "none"
+    : href.startsWith("tel:")
+      ? "tel"
+      : href.startsWith("mailto:")
+        ? "mail"
+        : href.startsWith("https://")
+          ? "web"
+          : `page:${href}`;
+  const routes = blueprint.pages.map((p) => p.route);
+  const pick = (value) => {
+    if (value === "none") return onChange(null);
+    const label = action?.label || "ดูเพิ่มเติม";
+    const next = { tel: "tel:", mail: "mailto:", web: "https://" }[value] ?? value.slice(5);
+    onChange({ label, href: next });
+  };
+  const detail = { tel: ["เบอร์โทร", "tel:"], mail: ["อีเมล", "mailto:"], web: ["ที่อยู่เว็บ เช่น LINE หรือ Facebook", ""] }[kind];
+  const problem = action ? labelProblem(action.label) || linkProblem(action.href, routes) : null;
+  return (
+    <fieldset className="builder-field builder-action">
+      <legend>ปุ่มของส่วนนี้</legend>
+      <label className="builder-field">
+        <span>ปุ่มพาไปที่</span>
+        <select value={kind} onChange={(e) => pick(e.target.value)}>
+          <option value="none">ไม่มีปุ่ม</option>
+          {blueprint.pages.map((p) => (
+            <optgroup key={p.id} label={`หน้า ${p.title}`}>
+              <option value={`page:${p.route}`}>หน้า {p.title} ({p.route})</option>
+              {p.sections.map((x) => (
+                <option key={x.id} value={`page:${p.route}#${anchorFor(x.id)}`}>
+                  {p.title} › {x.heading.replace(/\s*\[widget:[^\]]*\]/gi, "")}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+          <option value="tel">โทรหาร้าน</option>
+          <option value="mail">ส่งอีเมล</option>
+          <option value="web">LINE, Facebook หรือเว็บอื่น</option>
+          {kind.startsWith("page:") && !routes.includes(href.split("#")[0]) ? (
+            <option value={kind}>ลิงก์เดิม (หน้านี้ไม่มีแล้ว)</option>
+          ) : null}
+        </select>
+      </label>
+      {action ? (
+        <Field
+          label="ข้อความบนปุ่ม"
+          value={action.label}
+          onChange={(v) => onChange({ ...action, label: v })}
+          limit={40}
+        />
+      ) : null}
+      {detail ? (
+        <label className="builder-field">
+          <span>{detail[0]}</span>
+          <input
+            value={href.slice(detail[1].length)}
+            placeholder={kind === "web" ? "https://line.me/R/ti/p/@yourshop" : kind === "tel" ? "0812345678" : "hello@yourshop.com"}
+            onChange={(e) => onChange({ ...action, href: detail[1] + e.target.value.trim() })}
+          />
+        </label>
+      ) : null}
+      {problem ? <small className="builder-hint" role="alert">{problem}</small> : null}
+    </fieldset>
+  );
 }
 
 export function BuilderApp({ bootstrap }) {
@@ -1537,6 +1608,15 @@ export function BuilderApp({ bootstrap }) {
                         multiline
                         limit={2000}
                       />
+                      {!["booking", "products"].includes(s.type) && !/\[widget:form\]/i.test(s.heading) ? (
+                        <ActionEditor
+                          blueprint={blueprint}
+                          section={s}
+                          onChange={(action) =>
+                            edit({ type: "set-section-action", pageId: page.id, sectionId: s.id, action })
+                          }
+                        />
+                      ) : null}
                       <div className="builder-row-actions" style={{ marginBottom: "10px", flexWrap: "wrap", gap: "6px" }}>
                         <button
                           type="button"

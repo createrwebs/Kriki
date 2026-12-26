@@ -46,3 +46,4 @@ crewai_project/
 deployment/*.zip
 deployment/*.tar.gz
 deployment/*.env
+tests/regressions/.bundle-*.mjs

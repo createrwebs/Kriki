@@ -458,6 +458,7 @@ export function BuilderApp({ bootstrap }) {
       setPageId(result.blueprint.pages[0].id);
       setTitle(result.blueprint.title);
       setSummary(result.blueprint.summary);
+      setKind(result.blueprint.kind);
       setTemplateId(result.blueprint.template_id);
       setNotice(`${result.message || "สร้างแผนเว็บไซต์แล้ว"} ตรวจหน้าและกด Save draft เมื่อพร้อม`);
     } catch (e) {

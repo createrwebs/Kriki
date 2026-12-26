@@ -88,6 +88,10 @@
                     <krikkit:icon name="arrow-top-right-on-square" class="size-3.5 shrink-0" />
                     <span>{{ __('studio.Open') }}</span>
                 </a>
+                <a href="{{ route('projects.overview', $project) }}" role="menuitem" class="{{ $menuItem }}">
+                    <krikkit:icon name="chart-bar" class="size-3.5 shrink-0" />
+                    <span>{{ __('studio.Site overview') }}</span>
+                </a>
                 <a href="{{ route('projects.inbox', $project) }}" role="menuitem" class="{{ $menuItem }}">
                     <krikkit:icon name="inbox" class="size-3.5 shrink-0" />
                     <span>{{ __('studio.Form inbox') }}</span>

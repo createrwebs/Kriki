@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Billing;
 
 use App\Finance\BillingInterval;
 use App\Http\Controllers\Controller;
+use App\Lab\Modules\PromptPayQr;
 use App\Models\EntitlementPlan;
 use App\Models\User;
 use App\Payments\CheckoutDesk;
@@ -18,6 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\View\View;
 use InvalidArgumentException;
+use Cknow\Money\Money as MoneyValue;
 use RuntimeException;
 
 class CheckoutController extends Controller
@@ -74,6 +76,7 @@ class CheckoutController extends Controller
             'features' => HomePacks::features($pack),
             'site' => app(SiteSettings::class),
             'account' => (string) $request->user()?->email,
+            'promptpay' => $this->promptpay($interval === BillingInterval::Yearly ? $pack->price_yearly : $pack->price_monthly),
         ]);
     }
 
@@ -139,6 +142,37 @@ class CheckoutController extends Controller
         session(['billing.paid' => true]);
 
         return redirect()->route('billing.return');
+    }
+
+    /**
+     * PromptPay details for a manual transfer, only when they are configured and the price is in baht.
+     *
+     * @return array{svg: string, recipient: string, name: string, note: string}|null
+     */
+    private function promptpay(?MoneyValue $price): ?array
+    {
+        $recipient = preg_replace('/\D+/', '', (string) config('payments.promptpay.id'));
+        $type = match (strlen((string) $recipient)) {
+            10 => 'phone',
+            13 => 'national_id',
+            15 => 'ewallet',
+            default => null,
+        };
+        if ($type === null || $price === null || $price->getCurrency()->getCode() !== 'THB') {
+            return null;
+        }
+
+        $satang = (int) $price->getAmount();
+        if ($satang < 100) {
+            return null;
+        }
+
+        return [
+            'svg' => PromptPayQr::svg(PromptPayQr::payload($type, $recipient, $satang), 200),
+            'recipient' => $recipient,
+            'name' => (string) config('payments.promptpay.name', ''),
+            'note' => (string) config('payments.promptpay.note', ''),
+        ];
     }
 
     private function isGratis(EntitlementPlan $plan, BillingInterval $interval): bool

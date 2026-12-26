@@ -24,6 +24,11 @@ final class EntitlementGate
         $entitlement = $this->assigner->ensureDefault($user);
         $entitlement->loadMissing('plan.grants');
 
+        // A lapsed, cancelled or unpaid plan gives only what the default plan gives.
+        if (! $entitlement->isActive() && ! $entitlement->plan?->is_default) {
+            return $this->assigner->defaultPlan()->loadMissing('grants');
+        }
+
         return $entitlement->plan;
     }
 
@@ -93,9 +98,16 @@ final class EntitlementGate
         $definition = EntitlementCatalog::definition($code);
 
         DB::transaction(function () use ($user, $code, $amount, $definition): void {
+            $metered = ($definition['meter'] ?? 'ledger') === 'ledger';
+
+            // Hold the ledger row so two requests at once cannot both pass the quota check.
+            if ($metered) {
+                $this->lockLedger($user, $code);
+            }
+
             $this->assertQuota($user, $code, $amount);
 
-            if (($definition['meter'] ?? 'ledger') !== 'ledger') {
+            if (! $metered) {
                 return;
             }
 
@@ -394,21 +406,26 @@ final class EntitlementGate
         return EntitlementCatalog::definition($code)['window'] ?? UsageWindow::Lifetime;
     }
 
+    private function lockLedger(User $user, string $code): void
+    {
+        $key = ['user_id' => $user->id, 'code' => $code, 'window_key' => $this->windowFor($user, $code)->periodKey()];
+        UsageLedger::query()->insertOrIgnore([$key + ['consumed' => 0, 'created_at' => now(), 'updated_at' => now()]]);
+        UsageLedger::query()->where($key)->lockForUpdate()->first();
+    }
+
     private function adjustLedger(User $user, string $code, int $delta): void
     {
         $window = $this->windowFor($user, $code);
-        $period = $window->periodKey();
+        $key = ['user_id' => $user->id, 'code' => $code, 'window_key' => $window->periodKey()];
 
-        $row = UsageLedger::query()->firstOrCreate(
-            [
-                'user_id' => $user->id,
-                'code' => $code,
-                'window_key' => $period,
-            ],
-            ['consumed' => 0],
-        );
+        UsageLedger::query()->insertOrIgnore([$key + ['consumed' => 0, 'created_at' => now(), 'updated_at' => now()]]);
 
-        $next = max(0, (int) $row->consumed + $delta);
-        $row->forceFill(['consumed' => $next])->save();
+        // One atomic update, never below zero, so concurrent spends and refunds cannot overwrite each other.
+        // The column is unsigned, so a refund compares before it subtracts.
+        $step = abs($delta);
+        $expression = $delta >= 0
+            ? 'consumed + '.$step
+            : 'CASE WHEN consumed < '.$step.' THEN 0 ELSE consumed - '.$step.' END';
+        UsageLedger::query()->where($key)->update(['consumed' => DB::raw($expression), 'updated_at' => now()]);
     }
 }

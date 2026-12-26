@@ -38,13 +38,16 @@ final class PlanAssigner
             return $existing;
         }
 
-        $plan = EntitlementPlan::query()
+        return $this->assign($user, $this->defaultPlan());
+    }
+
+    public function defaultPlan(): EntitlementPlan
+    {
+        return EntitlementPlan::query()
             ->where('is_default', true)
             ->where('is_active', true)
             ->first()
             ?? EntitlementPlan::query()->where('slug', 'free')->firstOrFail();
-
-        return $this->assign($user, $plan);
     }
 
     public function assignBySlug(User $user, string $slug, array $attributes = []): UserEntitlement

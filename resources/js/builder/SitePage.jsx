@@ -535,6 +535,10 @@ function LiveShop({ endpoint }) {
     const [trap, setTrap] = React.useState('')
     const [state, setState] = React.useState({ status: 'idle', message: '' })
     const [placed, setPlaced] = React.useState(null)
+    const [codeInput, setCodeInput] = React.useState('')
+    // The code the shop accepted for this cart: { code, label, discount }.
+    const [coupon, setCoupon] = React.useState(null)
+    const [codeState, setCodeState] = React.useState({ status: 'idle', message: '' })
     const sending = state.status === 'sending'
     const lastKey = `${cartKey}:last-order`
 
@@ -567,6 +571,14 @@ function LiveShop({ endpoint }) {
     React.useEffect(() => { load() }, [load])
     React.useEffect(() => { writeStore(cartKey, cart) }, [cartKey, cart])
 
+    // A changed cart can change the discount or drop below a code's minimum, so ask the shop again.
+    const applyRef = React.useRef(null)
+    const cartShape = cart.map((l) => `${l.product}x${l.qty}`).join(',')
+    React.useEffect(() => {
+        if (coupon?.code && applyRef.current) applyRef.current(coupon.code, true)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [cartShape])
+
     if (info.status === 'loading') return <div className="bp-shop"><p className="bp-form-status">{SHOP_MESSAGES.loading}</p></div>
     if (info.status === 'failed') return <div className="bp-shop"><p className="bp-form-status">{SHOP_MESSAGES.failed}</p></div>
     if (info.products.length === 0) return <div className="bp-shop"><p className="bp-form-status">{SHOP_MESSAGES.empty}</p></div>
@@ -574,7 +586,10 @@ function LiveShop({ endpoint }) {
     const byId = Object.fromEntries(info.products.map((p) => [p.id, p]))
     const lines = cart.filter((line) => byId[line.product])
     const subtotal = lines.reduce((sum, line) => sum + byId[line.product].price * line.qty, 0)
-    const shipping = lines.length === 0 ? 0 : (info.shipping.free_over !== null && subtotal >= info.shipping.free_over ? 0 : info.shipping.fee)
+    const discount = coupon ? Math.min(subtotal, coupon.discount) : 0
+    // Free shipping is judged on what the goods cost after the discount, as the shop does.
+    const shipping = lines.length === 0 ? 0 : (info.shipping.free_over !== null && subtotal - discount >= info.shipping.free_over ? 0 : info.shipping.fee)
+    const total = subtotal - discount + shipping
     const inCart = (productId) => lines.filter((l) => l.product === productId).reduce((n, l) => n + l.qty, 0)
 
     const add = (product) => {
@@ -597,6 +612,31 @@ function LiveShop({ endpoint }) {
         })
     }
 
+    const applyCode = async (typed, quiet = false) => {
+        const code = String(typed || '').trim()
+        if (! code || lines.length === 0) return
+        setCodeState({ status: 'sending', message: '' })
+        try {
+            const response = await fetch(`${endpoint}/quote`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify({ code, items: lines.map((l) => ({ product: l.product, qty: l.qty })) }),
+            })
+            const body = await response.json().catch(() => null)
+            if (response.ok && body?.code) {
+                setCoupon({ code: body.code, label: body.label, discount: body.discount })
+                setCodeState({ status: 'idle', message: quiet ? '' : `ใช้โค้ด ${body.code} แล้ว: ${body.label}` })
+                return
+            }
+            setCoupon(null)
+            setCodeState({ status: 'error', message: response.status === 429 ? SHOP_MESSAGES.tooMany : firstErrorMessage(body) })
+        } catch {
+            setCodeState({ status: 'error', message: FORM_MESSAGES.failed })
+        }
+    }
+
+    applyRef.current = applyCode
+
     const setQty = (index, qty) => setCart((current) => current
         .map((l, i) => (i === index ? { ...l, qty: Math.max(0, Math.min(99, qty)) } : l))
         .filter((l) => l.qty > 0))
@@ -617,6 +657,7 @@ function LiveShop({ endpoint }) {
                     items: lines.map((l) => ({ product: l.product, qty: l.qty, choice: l.choice || null })),
                     ...form,
                     website: trap,
+                    ...(coupon ? { code: coupon.code } : {}),
                 }),
             })
             const body = await response.json().catch(() => null)
@@ -625,12 +666,16 @@ function LiveShop({ endpoint }) {
                 writeStore(lastKey, { number: body.order.number, token: body.token })
                 setPlaced({ order: body.order, token: body.token })
                 setCart([])
+                setCoupon(null)
+                setCodeInput('')
+                setCodeState({ status: 'idle', message: '' })
                 setCheckout(false)
                 setForm({ name: '', phone: '', email: '', address: '', note: '' })
                 setState({ status: 'idle', message: '' })
                 load()
                 return
             }
+            if (response.status === 422 && body?.errors?.code) setCoupon(null)
             if (response.status === 409) load()
             if (response.status !== 422) window.localStorage.removeItem(keyName)
             setState({ status: 'error', message: response.status === 429 ? SHOP_MESSAGES.tooMany : firstErrorMessage(body) })
@@ -704,7 +749,18 @@ function LiveShop({ endpoint }) {
                             </li>
                         ) : null)}
                     </ul>
-                    <p className="bp-shop-sum">ค่าจัดส่ง {shipping === 0 ? 'ฟรี' : bahtLabel(shipping)} · <strong>รวม {bahtLabel(subtotal + shipping)}</strong></p>
+                    <div className="bp-shop-code">
+                        <input
+                            aria-label="โค้ดส่วนลด" placeholder="โค้ดส่วนลด" value={codeInput}
+                            onChange={(e) => setCodeInput(e.target.value)}
+                            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyCode(codeInput) } }}
+                        />
+                        <button type="button" disabled={codeState.status === 'sending' || ! codeInput.trim() || undefined} onClick={() => applyCode(codeInput)}>ใช้โค้ด</button>
+                        {coupon ? <button type="button" onClick={() => { setCoupon(null); setCodeState({ status: 'idle', message: '' }) }}>เอาโค้ดออก</button> : null}
+                    </div>
+                    {codeState.message ? <p className={`bp-booking-note bp-form-${codeState.status}`} role={codeState.status === 'error' ? 'alert' : 'status'}>{codeState.message}</p> : null}
+                    {discount > 0 ? <p className="bp-shop-sum">ส่วนลด {coupon.code} −{bahtLabel(discount)}</p> : null}
+                    <p className="bp-shop-sum">ค่าจัดส่ง {shipping === 0 ? 'ฟรี' : bahtLabel(shipping)} · <strong>รวม {bahtLabel(total)}</strong></p>
                     {info.shipping.free_over !== null && shipping > 0 ? <p className="bp-booking-note">ซื้อครบ {bahtLabel(info.shipping.free_over)} ส่งฟรี</p> : null}
                     {! checkout ? (
                         <button type="button" className="bp-demo-action" disabled={! info.accepting || undefined} onClick={() => setCheckout(true)}>สั่งซื้อ</button>
@@ -722,7 +778,7 @@ function LiveShop({ endpoint }) {
                                 tabIndex={-1} autoComplete="off" aria-hidden="true" className="bp-form-trap"
                             />
                             <button type="submit" className="bp-demo-action" disabled={sending || undefined}>
-                                {sending ? 'กำลังสั่งซื้อ...' : `ยืนยันคำสั่งซื้อ ${bahtLabel(subtotal + shipping)}`}
+                                {sending ? 'กำลังสั่งซื้อ...' : `ยืนยันคำสั่งซื้อ ${bahtLabel(total)}`}
                             </button>
                         </form>
                     )}

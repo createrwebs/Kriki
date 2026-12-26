@@ -6,6 +6,7 @@ use App\Lab\LabProjectAccess;
 use App\Lab\Shop\OrderStateError;
 use App\Lab\Shop\ShopOrders;
 use App\Livewire\Studio\Traits\HasStudioChrome;
+use App\Models\DiscountCode;
 use App\Models\LabProject;
 use App\Lab\Modules\PromptPayQr;
 use App\Models\Order;
@@ -46,6 +47,7 @@ class ProjectShopComponent extends Component
     public ?int $editingProductId = null;
     public $productImage = null;
     public array $settingsForm = [];
+    public array $codeForm = [];
 
     public function mount(LabProject $project, PageSeo $seo): void
     {
@@ -53,6 +55,7 @@ class ProjectShopComponent extends Component
         $this->project = $project;
         $seo->page(['title' => __('studio.Shop'), 'index' => false, 'follow' => false]);
         $this->resetProductForm();
+        $this->resetCodeForm();
         $settings = $project->shopSettingsOrDefault();
         $this->settingsForm = [
             'shipping_fee' => $this->baht($settings->shipping_fee_satang),
@@ -167,6 +170,63 @@ class ProjectShopComponent extends Component
         if ($this->editingProductId === $productId) $this->resetProductForm();
     }
 
+    public function saveCode(): void
+    {
+        $this->authorizeOwner($this->project);
+        $this->codeForm['code'] = DiscountCode::normalize((string) ($this->codeForm['code'] ?? ''));
+        $kind = (string) ($this->codeForm['kind'] ?? 'percent');
+        $data = $this->validate([
+            'codeForm.code' => ['required', 'string', 'max:32', 'regex:/^[A-Z0-9_-]+$/', Rule::unique('discount_codes', 'code')->where('lab_project_id', $this->project->id)],
+            'codeForm.kind' => ['required', Rule::in(DiscountCode::KINDS)],
+            'codeForm.value' => $kind === 'percent' ? ['required', 'integer', 'min:1', 'max:100'] : ['required', 'numeric', 'min:1', 'max:1000000'],
+            'codeForm.min_subtotal' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
+            'codeForm.max_uses' => ['nullable', 'integer', 'min:1', 'max:1000000'],
+            'codeForm.starts_on' => ['nullable', 'date_format:Y-m-d'],
+            'codeForm.ends_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:codeForm.starts_on'],
+        ], [
+            'codeForm.code.regex' => __('studio.Use letters A to Z, numbers, - or _ only.'),
+            'codeForm.code.unique' => __('studio.This shop already has that code.'),
+        ], [
+            'codeForm.code' => __('studio.Code'), 'codeForm.value' => __('studio.Discount'),
+            'codeForm.min_subtotal' => __('studio.Minimum spend (baht)'), 'codeForm.max_uses' => __('studio.Use limit'),
+            'codeForm.starts_on' => __('studio.Starts'), 'codeForm.ends_on' => __('studio.Ends'),
+        ])['codeForm'];
+
+        // Dates are the shop's local days: a code runs from the start of its first day to the end of its last.
+        $tz = $this->project->bookingSettingsOrDefault()->timezone;
+        $blank = fn ($v) => $v === null || $v === '';
+        $this->project->discountCodes()->create([
+            'code' => $data['code'],
+            'kind' => $data['kind'],
+            'value' => $data['kind'] === 'percent' ? (int) $data['value'] : (int) round(((float) $data['value']) * 100),
+            'min_subtotal_satang' => $blank($data['min_subtotal'] ?? null) ? null : (int) round(((float) $data['min_subtotal']) * 100),
+            'max_uses' => $blank($data['max_uses'] ?? null) ? null : (int) $data['max_uses'],
+            'starts_at' => $blank($data['starts_on'] ?? null) ? null : \Carbon\CarbonImmutable::parse($data['starts_on'], $tz)->startOfDay()->utc(),
+            'ends_at' => $blank($data['ends_on'] ?? null) ? null : \Carbon\CarbonImmutable::parse($data['ends_on'], $tz)->endOfDay()->utc(),
+            'active' => true,
+        ]);
+        $this->resetCodeForm();
+    }
+
+    public function toggleCode(int $codeId): void
+    {
+        $this->authorizeOwner($this->project);
+        $code = $this->project->discountCodes()->findOrFail($codeId);
+        $code->update(['active' => ! $code->active]);
+    }
+
+    public function deleteCode(int $codeId): void
+    {
+        $this->authorizeOwner($this->project);
+        $this->project->discountCodes()->findOrFail($codeId)->delete();
+    }
+
+    private function resetCodeForm(): void
+    {
+        $this->codeForm = ['code' => '', 'kind' => 'percent', 'value' => '', 'min_subtotal' => '', 'max_uses' => '', 'starts_on' => '', 'ends_on' => ''];
+        $this->resetValidation('codeForm.*');
+    }
+
     public function saveSettings(): void
     {
         $this->authorizeOwner($this->project);
@@ -219,6 +279,7 @@ class ProjectShopComponent extends Component
             'orders' => $orders,
             'counts' => $this->project->orders()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
             'products' => $this->project->products()->get(),
+            'codes' => $this->project->discountCodes()->get(),
         ]);
     }
 

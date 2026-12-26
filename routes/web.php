@@ -39,6 +39,7 @@ use App\Http\Controllers\Webhooks\PaypalWebhookController;
 use App\Http\Controllers\Webhooks\StripeWebhookController;
 use App\Livewire\Studio\Options\ProjectBookingsComponent;
 use App\Livewire\Studio\Options\ProjectInboxComponent;
+use App\Livewire\Studio\Options\ProjectOverviewComponent;
 use App\Livewire\Studio\Options\ProjectShopComponent;
 use App\Livewire\Studio\Options\ProjectsComponent;
 use App\Livewire\Studio\Options\StarredComponent;
@@ -95,6 +96,14 @@ Route::get('/projects/{project}/inbox', ProjectInboxComponent::class)
 Route::get('/projects/{project}/bookings', ProjectBookingsComponent::class)
     ->middleware('auth')
     ->name('projects.bookings');
+
+Route::get('/projects/{project}/overview', ProjectOverviewComponent::class)
+    ->middleware('auth')
+    ->name('projects.overview');
+
+Route::get('/projects/{project}/reports/{kind}.csv', \App\Http\Controllers\Studio\ProjectReportCsvController::class)
+    ->middleware('auth')
+    ->name('projects.reports.csv');
 
 Route::get('/projects/{project}/shop', ProjectShopComponent::class)
     ->middleware('auth')

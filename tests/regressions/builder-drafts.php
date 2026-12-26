@@ -96,7 +96,7 @@ draftActor($unverified);
 draftStatus(draftHttp('/lab/builder/catalog'), 403, 'Unverified user cannot enter builder');
 draftActor($owner);
 [$catalogResponse, $catalog] = draftHttp('/lab/builder/catalog');
-formCheck($catalogResponse->getStatusCode() === 200 && count($catalog['templates']) === 5, 'Catalog route precedes project route and works before migration');
+formCheck($catalogResponse->getStatusCode() === 200 && count($catalog['templates']) === 6, 'Catalog route precedes project route and works before migration');
 formCheck(str_contains($catalogResponse->headers->get('Cache-Control'), 'no-store') && str_contains($catalogResponse->headers->get('Cache-Control'), 'private'), 'Catalog is private no-store');
 foreach ([['GET', '/lab/builder/drafts'], ['POST', '/lab/builder/drafts'], ['GET', '/lab/builder/drafts/'.Str::uuid()], ['PUT', '/lab/builder/drafts/'.Str::uuid()]] as [$method, $path]) {
     [$response, $payload] = draftHttp($path, $method, []);

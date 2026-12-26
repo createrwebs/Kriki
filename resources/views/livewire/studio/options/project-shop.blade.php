@@ -131,7 +131,11 @@
                                                 @unless ($product->active) <span class="ml-1 text-[11px] text-krikkit-muted">({{ __('studio.Not on sale') }})</span> @endunless
                                             </p>
                                             <p class="text-[12px] text-krikkit-muted">
+                                                @if ($product->category) {{ $product->category }} · @endif
                                                 {{ $product->stock === null ? __('studio.No stock limit') : __('studio.:count left', ['count' => $product->stock]) }}
+                                                @if ($product->stock !== null && $settingsForm['low_stock_at'] !== '' && $product->stock <= (int) $settingsForm['low_stock_at'])
+                                                    <span class="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] text-amber-800 dark:bg-amber-950/50 dark:text-amber-200">{{ $product->stock === 0 ? __('studio.Sold out') : __('studio.Running low') }}</span>
+                                                @endif
                                                 @if ($product->options) · {{ collect($product->options)->map(fn ($o) => $o['name'].': '.implode(', ', $o['values']))->implode(' · ') }} @endif
                                             </p>
                                         </div>
@@ -156,6 +160,15 @@
                         <krikkit:field :label="__('studio.Description (optional)')" class="sm:col-span-2">
                             <krikkit:textarea wire:model="productForm.description" rows="3" />
                         </krikkit:field>
+                        <krikkit:field :label="__('studio.Category (optional)')" class="sm:col-span-2">
+                            <krikkit:input wire:model="productForm.category" list="shop-categories" :placeholder="__('studio.e.g. Shirts')" :invalid="$errors->has('productForm.category')" />
+                            <datalist id="shop-categories">
+                                @foreach ($products->pluck('category')->filter()->unique() as $category)
+                                    <option value="{{ $category }}"></option>
+                                @endforeach
+                            </datalist>
+                            @error('productForm.category') <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror
+                        </krikkit:field>
                         <krikkit:field :label="__('studio.Price (baht)')">
                             <krikkit:input type="number" min="0" step="0.01" wire:model="productForm.price" :invalid="$errors->has('productForm.price')" />
                             @error('productForm.price') <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror
@@ -165,7 +178,7 @@
                             @error('productForm.stock') <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror
                         </krikkit:field>
                         <krikkit:field :label="__('studio.Choices (optional)')" class="sm:col-span-2">
-                            <krikkit:input wire:model="productForm.options" :placeholder="__('studio.e.g. Size: S, M, L')" :invalid="$errors->has('productForm.options')" />
+                            <krikkit:textarea wire:model="productForm.options" rows="2" :placeholder="__('studio.e.g. Size: S, M, L (one kind per line, such as Colour: white, black)')" :invalid="$errors->has('productForm.options')" />
                             @error('productForm.options') <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror
                         </krikkit:field>
                         <krikkit:field :label="__('studio.Picture (optional)')" class="sm:col-span-2">
@@ -273,6 +286,10 @@
                     <krikkit:field :label="__('studio.Hold stock for unpaid orders (hours)')">
                         <krikkit:input type="number" min="1" max="720" wire:model="settingsForm.order_hold_hours" :invalid="$errors->has('settingsForm.order_hold_hours')" />
                         @error('settingsForm.order_hold_hours') <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror
+                    </krikkit:field>
+                    <krikkit:field :label="__('studio.Email me when stock falls to (empty for never)')">
+                        <krikkit:input type="number" min="0" max="10000" wire:model="settingsForm.low_stock_at" :invalid="$errors->has('settingsForm.low_stock_at')" />
+                        @error('settingsForm.low_stock_at') <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror
                     </krikkit:field>
                     <div class="flex items-end">
                         <krikkit:switch wire:model="settingsForm.accept_orders" :label="__('studio.Take new orders')" />

@@ -65,6 +65,97 @@ function parseFieldSpec(item) {
     return { fieldType, placeholder: cleanPlaceholder, options, typeTag: typeMatch ? typeMatch[0] : '' }
 }
 
+const FORM_MESSAGES = {
+    sent: 'ส่งข้อมูลเรียบร้อยแล้ว ขอบคุณที่ติดต่อเรา',
+    tooMany: 'ส่งบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่',
+    failed: 'ส่งไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+    preview: 'ฟอร์มนี้จะส่งข้อมูลได้จริงเมื่อสร้างเป็นโปรเจกต์แล้ว',
+}
+
+function firstErrorMessage(body) {
+    const errors = body && typeof body === 'object' ? body.errors : null
+    if (errors && typeof errors === 'object') {
+        const first = Object.values(errors).flat().find((message) => typeof message === 'string')
+        if (first) return first
+    }
+    return typeof body?.message === 'string' && body.message ? body.message : FORM_MESSAGES.failed
+}
+
+/** A form a visitor can fill in and send. Without an endpoint (Builder preview) it only shows the fields. */
+function LiveForm({ sectionId, items, endpoint }) {
+    const fields = items.map((item) => ({ item, spec: parseFieldSpec(item) })).filter(({ spec }) => spec.fieldType !== 'file')
+    const [values, setValues] = React.useState({})
+    const [trap, setTrap] = React.useState('')
+    const [state, setState] = React.useState({ status: 'idle', message: '' })
+    const sending = state.status === 'sending'
+
+    const submit = async (event) => {
+        event.preventDefault()
+        if (! endpoint || sending) return
+        setState({ status: 'sending', message: '' })
+        try {
+            const response = await fetch(`${endpoint}/${sectionId}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify({ fields: values, website: trap }),
+            })
+            if (response.ok) {
+                setValues({})
+                setState({ status: 'sent', message: FORM_MESSAGES.sent })
+                return
+            }
+            const body = await response.json().catch(() => null)
+            setState({ status: 'error', message: response.status === 429 ? FORM_MESSAGES.tooMany : firstErrorMessage(body) })
+        } catch {
+            setState({ status: 'error', message: FORM_MESSAGES.failed })
+        }
+    }
+
+    const bind = (id) => ({
+        name: id,
+        value: values[id] ?? '',
+        onChange: (e) => setValues((current) => ({ ...current, [id]: e.target.value })),
+        readOnly: ! endpoint || undefined,
+        disabled: sending || undefined,
+    })
+
+    return (
+        <form className="bp-widget-form" onSubmit={submit} noValidate={! endpoint || undefined}>
+            <div className="bp-form-grid">
+                {fields.map(({ item, spec }) => (
+                    <label key={item.id} className={spec.fieldType === 'textarea' ? 'bp-form-field bp-form-full' : 'bp-form-field'}>
+                        <span className="bp-form-label">{item.title}</span>
+                        {spec.fieldType === 'textarea' ? (
+                            <textarea rows={3} placeholder={spec.placeholder} {...bind(item.id)} />
+                        ) : spec.fieldType === 'select' ? (
+                            <select {...bind(item.id)} disabled={! endpoint || sending || undefined}>
+                                <option value="">{spec.placeholder.split(/ตัวเลือก:|options:/i)[0].trim() || 'กรุณาเลือก...'}</option>
+                                {spec.options.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
+                            </select>
+                        ) : (
+                            <input type={spec.fieldType} placeholder={spec.placeholder} {...bind(item.id)} />
+                        )}
+                    </label>
+                ))}
+            </div>
+            <input
+                type="text" name="website" value={trap} onChange={(e) => setTrap(e.target.value)}
+                tabIndex={-1} autoComplete="off" aria-hidden="true" className="bp-form-trap"
+            />
+            {endpoint ? (
+                <button type="submit" className="bp-demo-action" disabled={sending || undefined}>
+                    {sending ? 'กำลังส่ง...' : 'ส่งข้อมูล'}
+                </button>
+            ) : (
+                <p className="bp-form-status">{FORM_MESSAGES.preview}</p>
+            )}
+            {state.message ? (
+                <p className={`bp-form-status bp-form-${state.status}`} role={state.status === 'error' ? 'alert' : 'status'}>{state.message}</p>
+            ) : null}
+        </form>
+    )
+}
+
 function Section({
     section,
     pageId,
@@ -79,6 +170,7 @@ function Section({
     onRunAiSection,
     onCloseAiSection,
     aiLoading,
+    formEndpoint = null,
 }) {
     const { type, variant, heading, body, items } = section
     const { cleanText, imageUrl, rawTag } = extractTrustedImageUrl(body)
@@ -298,7 +390,9 @@ function Section({
                 ) : null}
             </div>
 
-            {isFormWidget ? (
+            {isFormWidget && ! editable ? (
+                <LiveForm sectionId={section.id} items={items} endpoint={formEndpoint} />
+            ) : isFormWidget ? (
                 <form className="bp-widget-form" onSubmit={(e) => e.preventDefault()}>
                     <div className="bp-form-grid">
                         {items.map((item) => {
@@ -431,6 +525,7 @@ export function SitePage({
     onRunAiSection = null,
     onCloseAiSection = null,
     aiLoading = false,
+    formEndpoint = null,
 }) {
     const palette = themeColours(blueprint.theme, catalog.palettes)
     const editable = typeof onEdit === 'function'
@@ -494,6 +589,7 @@ export function SitePage({
                         onRunAiSection={onRunAiSection}
                         onCloseAiSection={onCloseAiSection}
                         aiLoading={aiLoading}
+                        formEndpoint={formEndpoint}
                     />
                 ))}
             </main>

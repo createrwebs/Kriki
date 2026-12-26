@@ -249,8 +249,8 @@ export function buildValidBlueprintFromStudio({
     const boundedPages = (Array.isArray(pages) && pages.length ? pages : DEFAULT_MULTI_PAGES).slice(0, 5)
 
     const blueprintPages = boundedPages.map((p, index) => {
-        const rawPageTitle = String(p.title || (index === 0 ? 'Home' : `หน้า ${index + 1}`)).normalize('NFC').trim()
-        const pageTitle = Array.from(rawPageTitle || (index === 0 ? 'Home' : `หน้า ${index + 1}`)).slice(0, 80).join('')
+        const rawPageTitle = String(p.title || (index === 0 ? 'หน้าแรก' : `หน้า ${index + 1}`)).normalize('NFC').trim()
+        const pageTitle = Array.from(rawPageTitle || (index === 0 ? 'หน้าแรก' : `หน้า ${index + 1}`)).slice(0, 80).join('')
 
         let route = '/'
         if (index > 0) {

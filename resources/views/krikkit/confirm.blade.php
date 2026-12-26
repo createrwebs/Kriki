@@ -19,7 +19,7 @@
         <krikkit:button
             type="button"
             variant="ghost"
-            @click="$dispatch('krikkit-modal-close', @js($name))"
+            x-on:click="$dispatch('krikkit-modal-close', {{ \Illuminate\Support\Js::from($name) }})"
         >
             {{ __('dashboard.Cancel') }}
         </krikkit:button>

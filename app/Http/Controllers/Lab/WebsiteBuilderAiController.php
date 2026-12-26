@@ -58,7 +58,7 @@ final class WebsiteBuilderAiController extends Controller
         if (! is_array($kindDefinition)) {
             throw ValidationException::withMessages(['kind' => 'Choose a supported website kind.']);
         }
-        $templateId = (string) ($request->input('template_id') ?: ($kindDefinition['template_ids'][0] ?? ''));
+        $templateId = (string) ($request->input('template_id') ?: $catalogService->suggest($kind, (string) $request->input('prompt')));
         $title = trim((string) $request->input('title', ''));
         $title = $title !== '' ? $title : 'เว็บไซต์จากแผน AI';
         $prompt = trim((string) $request->input('prompt'));

@@ -266,7 +266,7 @@ function Section({
                         suppressContentEditableWarning={editable || undefined}
                         onBlur={editable ? (e) => commitHeading(e.currentTarget.textContent) : undefined}
                     >
-                        {editable ? cleanHeading : heading}
+                        {cleanHeading}
                     </h2>
                     {cleanText || editable ? (
                         <p

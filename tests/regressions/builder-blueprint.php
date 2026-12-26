@@ -21,9 +21,9 @@ $data = $catalog->all();
 formCheck($data === json_decode(file_get_contents(resource_path('builder/catalog.json')), true, 512, JSON_THROW_ON_ERROR), 'Catalog comes from fixed shared JSON resource');
 formCheck(array_keys($data) === ['schema_version', 'kinds', 'palettes', 'fonts', 'font_files', 'radii', 'section_types', 'templates'], 'Catalog has the frozen shape');
 formCheck($data['schema_version'] === 1 && array_column($data['kinds'], 'id') === ['business', 'ecommerce', 'portfolio', 'blog', 'other'], 'All five kinds are available');
-formCheck(array_column($data['templates'], 'id') === ['business-studio', 'portfolio-editorial', 'blog-journal', 'storefront-demo', 'booking-clinic'], 'Four original template packages plus the booking template');
+formCheck(array_column($data['templates'], 'id') === ['business-studio', 'portfolio-editorial', 'blog-journal', 'storefront-demo', 'booking-clinic', 'company-profile'], 'Original template packages plus booking and company templates');
 formCheck(array_slice(array_keys($data['palettes']), 0, 3) === ['forest', 'indigo', 'sand'] && array_slice(array_keys($data['fonts']), 0, 2) === ['sans', 'serif'] && array_keys($data['radii']) === ['soft', 'square'], 'Theme allowlists keep the original choices first');
-formCheck(array_column($data['section_types'], 'id') === ['hero', 'feature-grid', 'text', 'cta', 'cards', 'booking', 'products'], 'Seven supported section types');
+formCheck(array_column($data['section_types'], 'id') === ['hero', 'feature-grid', 'text', 'cta', 'cards', 'booking', 'products', 'gallery', 'testimonials', 'faq', 'map'], 'Supported section types');
 foreach ($data['palettes'] as $palette) {
     formCheck(array_keys($palette) === ['label', 'background', 'surface', 'text', 'accent'], 'Palette has fixed token keys');
     foreach (['background', 'surface', 'text', 'accent'] as $token) {

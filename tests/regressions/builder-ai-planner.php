@@ -36,14 +36,11 @@ $response = app()->call([$controller, 'plan'], [
 ]);
 $payload = $response->getData(true);
 
-formCheck($response->getStatusCode() === 200, 'Offline planner returns a successful proposal');
-formCheck($payload['source'] === 'smart-assistant', 'Planner reports truthful local fallback without a provider');
-formCheck(isset($payload['plan']['pages']) && count($payload['plan']['pages']) >= 1, 'Planner returns page summaries');
-formCheck(in_array('form', $payload['plan']['widgets'], true), 'Planner adds a supported form widget from the brief');
-formCheck(in_array('news', $payload['plan']['widgets'], true), 'Planner adds a supported news widget from the brief');
-formCheck((new BlueprintSchema)->validate($payload['blueprint']) === $payload['blueprint'], 'Planner proposal validates against the frozen blueprint schema');
-formCheck($payload['blueprint']['title'] === 'คลินิกตัวอย่าง', 'Planner preserves the requested title');
-formCheck(str_contains($payload['message'], 'ตรวจ'), 'Planner explains that the result needs owner review');
+// Without an AI provider the planner says so instead of inventing a site from keywords.
+formCheck($response->getStatusCode() === 503, 'Offline planner answers that AI is unavailable');
+formCheck(! array_key_exists('blueprint', $payload), 'Offline planner returns no made-up blueprint');
+formCheck(str_contains($payload['message'], 'AI'), 'Offline planner explains that AI is not switched on');
+formCheck(str_contains($payload['message'], 'แบบร่าง'), 'Offline planner tells the owner the draft is unchanged');
 formCheck(App\Models\LabChangeProposal::count() === 0 && App\Models\LabModuleInstallation::count() === 0, 'Planner does not apply schemas or create modules');
 
-formResult('Guided AI planner local proposal contract');
+formResult('Guided AI planner offline contract');

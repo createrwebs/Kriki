@@ -48,6 +48,11 @@ class LabProject extends Model
         return $this->hasOne(LabPublication::class);
     }
 
+    public function formEntries(): HasMany
+    {
+        return $this->hasMany(SiteFormEntry::class);
+    }
+
     public function deployments(): HasMany
     {
         return $this->hasMany(Deployment::class)->orderByDesc('created_at');

@@ -37,6 +37,7 @@ use App\Http\Controllers\Pricing\PricingController;
 use App\Http\Controllers\Studio\ProjectExportController;
 use App\Http\Controllers\Webhooks\PaypalWebhookController;
 use App\Http\Controllers\Webhooks\StripeWebhookController;
+use App\Livewire\Studio\Options\ProjectInboxComponent;
 use App\Livewire\Studio\Options\ProjectsComponent;
 use App\Livewire\Studio\Options\StarredComponent;
 use App\Livewire\Studio\StudioComponent;
@@ -84,6 +85,10 @@ Route::get('/projects', ProjectsComponent::class)
 Route::get('/starred', StarredComponent::class)
     ->middleware('auth')
     ->name('starred');
+
+Route::get('/projects/{project}/inbox', ProjectInboxComponent::class)
+    ->middleware('auth')
+    ->name('projects.inbox');
 
 Route::get('/projects/{project}/export', ProjectExportController::class)
     ->middleware('auth')

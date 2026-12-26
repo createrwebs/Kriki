@@ -125,6 +125,32 @@ final class BuilderAiTest extends TestCase
         Http::assertSent(fn (HttpRequest $request) => str_contains($request->body(), '/projects') && str_contains($request->body(), 'reserved'));
     }
 
+    public function test_ai_buttons_that_go_somewhere_real_are_kept_and_others_dropped(): void
+    {
+        $this->enableAi();
+        $answer = $this->companyBlueprint();
+        $answer['pages'][0]['sections'][0]['action'] = ['label' => 'เกี่ยวกับเรา', 'href' => '/about'];
+        $answer['pages'][0]['sections'][1]['action'] = ['label' => 'กดเลย', 'href' => 'javascript:alert(1)'];
+        $answer['pages'][1]['sections'][0]['action'] = ['label' => 'ไปหน้าที่ไม่มี', 'href' => '/nowhere'];
+        $this->fakeAi(json_encode($answer, JSON_UNESCAPED_UNICODE));
+
+        $blueprint = $this->plan()->assertOk()->json('blueprint');
+
+        $this->assertSame(['label' => 'เกี่ยวกับเรา', 'href' => '/about'], $blueprint['pages'][0]['sections'][0]['action']);
+        $this->assertArrayNotHasKey('action', $blueprint['pages'][0]['sections'][1]);
+        $this->assertArrayNotHasKey('action', $blueprint['pages'][1]['sections'][0]);
+    }
+
+    public function test_the_ai_is_told_how_to_make_buttons(): void
+    {
+        $this->enableAi();
+        $this->fakeAi(json_encode($this->companyBlueprint(), JSON_UNESCAPED_UNICODE));
+
+        $this->plan()->assertOk();
+
+        Http::assertSent(fn (HttpRequest $request) => str_contains($request->body(), '`action`'));
+    }
+
     private function plan()
     {
         return $this->actingAs($this->member)->postJson('/lab/builder/ai-plan', [

@@ -180,6 +180,20 @@ final class BuilderAiTest extends TestCase
         $this->assertSame(['phone' => '021234567'], $blueprint['shared']['contact']);
     }
 
+    public function test_page_descriptions_from_the_ai_are_kept_and_cut_to_length(): void
+    {
+        $this->enableAi();
+        $answer = $this->companyBlueprint();
+        $answer['pages'][0]['description'] = 'รับเหมาก่อสร้างบ้านและอาคารในเชียงใหม่';
+        $answer['pages'][1]['description'] = str_repeat('ก', 300);
+        $this->fakeAi(json_encode($answer, JSON_UNESCAPED_UNICODE));
+
+        $blueprint = $this->plan()->assertOk()->json('blueprint');
+
+        $this->assertSame('รับเหมาก่อสร้างบ้านและอาคารในเชียงใหม่', $blueprint['pages'][0]['description']);
+        $this->assertSame(160, mb_strlen($blueprint['pages'][1]['description']));
+    }
+
     private function plan()
     {
         return $this->actingAs($this->member)->postJson('/lab/builder/ai-plan', [

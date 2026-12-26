@@ -251,9 +251,16 @@ export function validateBlueprint(blueprint, catalog) {
     blueprint.pages.forEach((page, p) => {
       const path = `pages.${p}`;
       if (
-        !object(page, ["id", "title", "route", "navigation", "sections"], path)
+        !object(
+          page,
+          Object.hasOwn(page ?? {}, "description")
+            ? ["id", "title", "route", "navigation", "sections", "description"]
+            : ["id", "title", "route", "navigation", "sections"],
+          path,
+        )
       )
         return;
+      if (Object.hasOwn(page, "description")) text(page.description, 0, 160, `${path}.description`);
       identity(page.id, `${path}.id`);
       text(page.title, 1, 80, `${path}.title`);
       text(page.route, 1, 160, `${path}.route`);
@@ -422,7 +429,8 @@ export function editBlueprint(blueprint, operation) {
         throw new Error("Home path is /.");
       {
         const before = page?.route;
-        patch(page, operation.patch, ["title", "route", "navigation"]);
+        patch(page, operation.patch, ["title", "route", "navigation", "description"]);
+        if (page.description === "") delete page.description;
         if (before !== undefined && page.route !== before) retargetActions(next, before, page.route);
       }
       break;

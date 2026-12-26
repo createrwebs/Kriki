@@ -1426,6 +1426,20 @@ export function BuilderApp({ bootstrap }) {
                     Changing the title or path updates the preview navigation.
                     Paths must be unique and lowercase.
                   </p>
+                  <Field
+                    label="คำอธิบายหน้า (แสดงใน Google และตอนแชร์ลิงก์)"
+                    value={page.description ?? ""}
+                    onChange={(v) =>
+                      edit({
+                        type: "update-page",
+                        pageId: page.id,
+                        patch: { description: v },
+                      })
+                    }
+                    multiline
+                    limit={160}
+                  />
+                  <p className="builder-hint">เว้นว่างไว้ได้ ระบบจะใช้ข้อความแรกของหน้านี้แทน</p>
                   <label className="builder-check">
                     <input
                       type="checkbox"

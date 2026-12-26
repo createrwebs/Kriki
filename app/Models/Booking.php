@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** A visitor's appointment on a Builder site. Times are stored in UTC; the site's settings say which time zone to show. */
-#[Fillable(['booking_service_id', 'service_name', 'starts_at', 'ends_at', 'customer_name', 'phone', 'email', 'note', 'status', 'cancel_token_hash', 'ip_hash'])]
+#[Fillable(['booking_service_id', 'service_name', 'starts_at', 'ends_at', 'customer_name', 'phone', 'email', 'note', 'status', 'reminded_at', 'cancel_token_hash', 'ip_hash'])]
 class Booking extends Model
 {
     public const STATUSES = ['pending', 'confirmed', 'attended', 'no_show', 'cancelled'];
@@ -20,7 +20,7 @@ class Booking extends Model
 
     protected function casts(): array
     {
-        return ['starts_at' => 'immutable_datetime', 'ends_at' => 'immutable_datetime'];
+        return ['starts_at' => 'immutable_datetime', 'ends_at' => 'immutable_datetime', 'reminded_at' => 'immutable_datetime'];
     }
 
     public function project(): BelongsTo

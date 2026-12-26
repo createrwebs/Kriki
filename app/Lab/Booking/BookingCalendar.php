@@ -7,7 +7,9 @@ use App\Models\BookingService;
 use App\Models\BookingSetting;
 use App\Models\LabProject;
 use Carbon\CarbonImmutable;
+use App\Mail\BookingNoticeMail;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -65,7 +67,6 @@ final class BookingCalendar
             if ($slot === null) throw new NotAnOfferedTime;
             if ($slot['left'] < 1) throw new SlotTaken;
 
-            $token = Str::random(48);
             $booking = $project->bookings()->create([
                 'booking_service_id' => $service->id,
                 'service_name' => $service->name,
@@ -76,11 +77,12 @@ final class BookingCalendar
                 'email' => $customer['email'] ?? null,
                 'note' => $customer['note'] ?? null,
                 'status' => $project->bookingSettingsOrDefault()->auto_confirm ? 'confirmed' : 'pending',
-                'cancel_token_hash' => self::hashToken($token),
+                // Replaced below by the booking's lasting token, which needs the new id.
+                'cancel_token_hash' => self::hashToken(Str::random(48)),
                 'ip_hash' => $ipHash,
             ]);
 
-            return [$booking, $token];
+            return [$booking, $this->manageToken($booking)];
         });
     }
 
@@ -97,6 +99,117 @@ final class BookingCalendar
         $booking->update(['status' => 'cancelled']);
     }
 
+    /**
+     * The token in the customer's cancel link. It is worked out from the booking, so every
+     * mail can carry a link that works; only its hash is stored. Bookings made before this
+     * change get the lasting token the first time a mail needs it.
+     */
+    public function manageToken(Booking $booking): string
+    {
+        $token = substr(hash_hmac('sha256', 'booking-manage:'.$booking->getKey(), (string) config('app.key')), 0, 48);
+        if (! hash_equals((string) $booking->cancel_token_hash, self::hashToken($token))) {
+            $booking->forceFill(['cancel_token_hash' => self::hashToken($token)])->save();
+        }
+
+        return $token;
+    }
+
+    /**
+     * The owner changes a booking's status. The customer hears when it is confirmed or cancelled;
+     * marking a visit as attended or missed tells nobody.
+     */
+    public function changeStatus(Booking $booking, string $status): void
+    {
+        if (! in_array($status, Booking::STATUSES, true)) {
+            throw new InvalidArgumentException('Unknown booking status.');
+        }
+        $before = $booking->status;
+        if ($before === $status) return;
+        $booking->update(['status' => $status]);
+
+        $kind = match (true) {
+            $status === 'confirmed' && $before === 'pending' => 'confirmed',
+            $status === 'cancelled' && $booking->starts_at->isFuture() => 'cancelled',
+            default => null,
+        };
+        if ($kind !== null && $booking->email) {
+            Mail::to($booking->email)->queue(new BookingNoticeMail($booking->fresh(), $kind));
+        }
+    }
+
+    /**
+     * Moves a booking to another time the service offers. The booking's own old time does not
+     * count against it, so it can move half an hour later over itself.
+     *
+     * @throws NotAnOfferedTime when $start is not one of the times this service offers that day
+     * @throws SlotTaken when someone else holds that time
+     */
+    public function move(Booking $booking, CarbonImmutable $start): void
+    {
+        $project = $booking->project;
+        $service = $booking->service;
+        if ($service === null || ! in_array($booking->status, ['pending', 'confirmed'], true)) {
+            throw new InvalidArgumentException('This booking cannot be moved.');
+        }
+        $settings = $project->bookingSettings ?? $project->bookingSettings()->firstOrCreate([], BookingSetting::DEFAULTS);
+
+        DB::transaction(function () use ($booking, $project, $service, $start, $settings): void {
+            BookingSetting::query()->whereKey($settings->id)->lockForUpdate()->first();
+            $project->unsetRelation('bookingSettings');
+            $local = $start->setTimezone($project->bookingSettingsOrDefault()->timezone);
+            $slot = collect($this->grid($project, $service, $local->format('Y-m-d'), $booking->id))->firstWhere('start', $local->toIso8601String());
+            if ($slot === null) throw new NotAnOfferedTime;
+            if ($slot['left'] < 1) throw new SlotTaken;
+            $booking->update([
+                'starts_at' => $local->utc(),
+                'ends_at' => $local->addMinutes($service->duration_min)->utc(),
+                'reminded_at' => null,
+            ]);
+        });
+
+        if ($booking->email) {
+            Mail::to($booking->email)->queue(new BookingNoticeMail($booking->fresh(), 'moved'));
+        }
+    }
+
+    /** Open times for moving this booking: like slots(), but its own time stays free. */
+    public function slotsForMove(Booking $booking, string $date): array
+    {
+        if ($booking->service === null) return [];
+
+        return array_values(array_filter($this->grid($booking->project, $booking->service, $date, $booking->id), fn (array $slot) => $slot['left'] > 0));
+    }
+
+    /**
+     * Sends the day-before reminder to confirmed bookings: from 8:00 on the day before, in the
+     * site's time zone, and never later than an hour before the visit. Each booking gets one.
+     */
+    public function sendReminders(): int
+    {
+        $sent = 0;
+        Booking::query()
+            ->with(['project.bookingSettings'])
+            ->where('status', 'confirmed')
+            ->whereNull('reminded_at')
+            ->whereNotNull('email')
+            ->where('starts_at', '>', now()->addHour())
+            ->where('starts_at', '<', now()->addHours(48))
+            ->orderBy('id')
+            ->each(function (Booking $booking) use (&$sent): void {
+                $settings = $booking->project?->bookingSettingsOrDefault();
+                if ($settings === null || ! $settings->send_reminders) return;
+                $nowLocal = CarbonImmutable::now($settings->timezone);
+                $dayBefore = $booking->starts_at->setTimezone($settings->timezone)->startOfDay()->subDay();
+                if ($nowLocal < $dayBefore->setTime(8, 0)) return;
+                $claimed = Booking::query()->whereKey($booking->id)->whereNull('reminded_at')->update(['reminded_at' => now()]);
+                if ($claimed !== 1) return;
+                Mail::to($booking->email)->queue(new BookingNoticeMail($booking->fresh(), 'reminder'));
+                $sent++;
+            });
+
+        return $sent;
+    }
+
     /** "28 ธ.ค. 2569 เวลา 10:00", in the booking's site time zone. */
     public function describe(Booking $booking): string
     {
@@ -111,7 +224,7 @@ final class BookingCalendar
     }
 
     /** Every start time the hours allow that day, with how many places are left at each (0 when full). */
-    private function grid(LabProject $project, BookingService $service, string $date): array
+    private function grid(LabProject $project, BookingService $service, string $date, ?int $ignoreBookingId = null): array
     {
         $settings = $project->bookingSettingsOrDefault();
         $tz = $settings->timezone;
@@ -131,6 +244,7 @@ final class BookingCalendar
             ->where('lab_project_id', $project->id)
             ->holding()
             ->when(! $settings->shared_schedule, fn ($query) => $query->where('booking_service_id', $service->id))
+            ->when($ignoreBookingId !== null, fn ($query) => $query->whereKeyNot($ignoreBookingId))
             ->where('starts_at', '<', $day->addDay()->utc())
             ->where('ends_at', '>', $day->utc())
             ->get(['starts_at', 'ends_at']);

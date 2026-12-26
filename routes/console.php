@@ -72,3 +72,12 @@ Artisan::command('builder:check-briefs {email : The account whose AI credits the
 
     return $failed === 0 ? 0 : 1;
 })->purpose('Run the Builder AI on a fixed set of briefs and check each answer (uses AI credits)');
+
+Artisan::command('bookings:send-reminders', function (\App\Lab\Booking\BookingCalendar $calendar): int {
+    $sent = $calendar->sendReminders();
+    $this->info($sent === 1 ? '1 reminder sent.' : $sent.' reminders sent.');
+
+    return 0;
+})->purpose('Email customers a reminder the day before their confirmed booking');
+
+\Illuminate\Support\Facades\Schedule::command('bookings:send-reminders')->hourly()->withoutOverlapping();

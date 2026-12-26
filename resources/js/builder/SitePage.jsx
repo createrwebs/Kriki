@@ -574,6 +574,60 @@ function OrderPanel({ endpoint, order, token, onChange, onClose }) {
     const [state, setState] = React.useState({ status: 'idle', message: '' })
     const payment = order.payment
     const sending = state.status === 'sending'
+    const [returning, setReturning] = React.useState(() => {
+        if (typeof window === 'undefined') return null
+        const params = new URLSearchParams(window.location.search)
+        return params.get('krikkit_paid') === order.number ? 'paid' : params.get('krikkit_unpaid') === order.number ? 'unpaid' : null
+    })
+
+    // Back from Stripe: the shop learns of the payment from Stripe itself, so ask again for a minute until it shows.
+    React.useEffect(() => {
+        if (! returning) return undefined
+        const url = new URL(window.location.href)
+        url.searchParams.delete('krikkit_paid')
+        url.searchParams.delete('krikkit_unpaid')
+        window.history.replaceState(null, '', url.pathname + url.search + url.hash)
+        if (returning !== 'paid' || order.status !== 'awaiting_payment') return undefined
+        let tries = 0
+        let alive = true
+        const tick = async () => {
+            tries += 1
+            try {
+                const response = await fetch(`${endpoint}/orders/${encodeURIComponent(order.number)}?token=${encodeURIComponent(token)}`, { headers: { Accept: 'application/json' } })
+                const body = await response.json().catch(() => null)
+                if (alive && body?.order) {
+                    onChange(body.order)
+                    if (body.order.status !== 'awaiting_payment') { setReturning(null); return }
+                }
+            } catch { /* try again */ }
+            if (alive && tries < 20) setTimeout(tick, 3000)
+            else if (alive) setReturning('slow')
+        }
+        tick()
+        return () => { alive = false }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
+
+    const payWithStripe = async () => {
+        if (sending) return
+        setState({ status: 'sending', message: '' })
+        try {
+            const back = window.location.origin + window.location.pathname
+            const response = await fetch(`${endpoint}/orders/${encodeURIComponent(order.number)}/stripe?token=${encodeURIComponent(token)}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify({ return_url: back }),
+            })
+            const body = await response.json().catch(() => null)
+            if (response.ok && typeof body?.url === 'string' && body.url.startsWith('https://checkout.stripe.com/')) {
+                window.location.assign(body.url)
+                return
+            }
+            setState({ status: 'error', message: response.status === 429 ? SHOP_MESSAGES.tooMany : firstErrorMessage(body) })
+        } catch {
+            setState({ status: 'error', message: FORM_MESSAGES.failed })
+        }
+    }
 
     const sendSlip = async (event) => {
         event.preventDefault()
@@ -602,6 +656,15 @@ function OrderPanel({ endpoint, order, token, onChange, onClose }) {
         <div className="bp-shop-cart" role="status">
             <strong>คำสั่งซื้อเลขที่ {order.number} · {ORDER_STATUS[order.status] || order.status}</strong>
             <p>ยอดรวม {bahtLabel(order.total)}{order.tracking_number ? ` · เลขพัสดุ ${order.tracking_number}` : ''}</p>
+            {returning === 'paid' && order.status === 'awaiting_payment' ? <p className="bp-form-status bp-form-sending">กำลังยืนยันการชำระเงินกับ Stripe...</p> : null}
+            {returning === 'slow' && order.status === 'awaiting_payment' ? <p className="bp-form-status">Stripe ยังไม่แจ้งยืนยัน ถ้าตัดเงินแล้ว ร้านจะได้รับแจ้งและยืนยันกับคุณทางอีเมล</p> : null}
+            {returning === 'unpaid' && order.status === 'awaiting_payment' ? <p className="bp-form-status">ยังไม่ได้ชำระเงิน เลือกวิธีจ่ายอีกครั้งได้</p> : null}
+            {order.status === 'awaiting_payment' && order.stripe && returning !== 'paid' ? (
+                <button type="button" className="bp-demo-action bp-pay-card" disabled={sending || undefined} onClick={payWithStripe}>
+                    {sending ? 'กำลังเปิดหน้าชำระเงิน...' : `จ่ายด้วยบัตรหรือพร้อมเพย์ ${bahtLabel(order.total)}`}
+                </button>
+            ) : null}
+            {order.status === 'awaiting_payment' && payment?.method === 'promptpay' && order.stripe ? <p className="bp-booking-note">หรือโอนเองแล้วแนบสลิป</p> : null}
             {order.status === 'awaiting_payment' && payment?.method === 'promptpay' ? (
                 <div className="bp-pay">
                     {payment.qr ? <img className="bp-pay-qr" src={payment.qr} alt={`QR พร้อมเพย์ ยอด ${bahtLabel(payment.amount)}`} width="200" height="200" /> : null}
@@ -622,7 +685,7 @@ function OrderPanel({ endpoint, order, token, onChange, onClose }) {
                         )}
                     </div>
                 </div>
-            ) : order.status === 'awaiting_payment' ? (
+            ) : order.status === 'awaiting_payment' && ! order.stripe ? (
                 <p>ร้านจะติดต่อเรื่องการชำระเงินและการจัดส่ง</p>
             ) : null}
             {state.message ? <p className={`bp-form-status bp-form-${state.status}`} role={state.status === 'error' ? 'alert' : 'status'}>{state.message}</p> : null}

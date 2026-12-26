@@ -65,6 +65,327 @@ function parseFieldSpec(item) {
     return { fieldType, placeholder: cleanPlaceholder, options, typeTag: typeMatch ? typeMatch[0] : '' }
 }
 
+const FORM_MESSAGES = {
+    sent: 'ส่งข้อมูลเรียบร้อยแล้ว ขอบคุณที่ติดต่อเรา',
+    tooMany: 'ส่งบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่',
+    failed: 'ส่งไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
+    preview: 'ฟอร์มนี้จะส่งข้อมูลได้จริงเมื่อสร้างเป็นโปรเจกต์แล้ว',
+}
+
+function firstErrorMessage(body) {
+    const errors = body && typeof body === 'object' ? body.errors : null
+    if (errors && typeof errors === 'object') {
+        const first = Object.values(errors).flat().find((message) => typeof message === 'string')
+        if (first) return first
+    }
+    return typeof body?.message === 'string' && body.message ? body.message : FORM_MESSAGES.failed
+}
+
+/** A form a visitor can fill in and send. Without an endpoint (Builder preview) it only shows the fields. */
+function LiveForm({ sectionId, items, endpoint }) {
+    const fields = items.map((item) => ({ item, spec: parseFieldSpec(item) })).filter(({ spec }) => spec.fieldType !== 'file')
+    const [values, setValues] = React.useState({})
+    const [trap, setTrap] = React.useState('')
+    const [state, setState] = React.useState({ status: 'idle', message: '' })
+    const sending = state.status === 'sending'
+
+    const submit = async (event) => {
+        event.preventDefault()
+        if (! endpoint || sending) return
+        setState({ status: 'sending', message: '' })
+        try {
+            const response = await fetch(`${endpoint}/${sectionId}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify({ fields: values, website: trap }),
+            })
+            if (response.ok) {
+                setValues({})
+                setState({ status: 'sent', message: FORM_MESSAGES.sent })
+                return
+            }
+            const body = await response.json().catch(() => null)
+            setState({ status: 'error', message: response.status === 429 ? FORM_MESSAGES.tooMany : firstErrorMessage(body) })
+        } catch {
+            setState({ status: 'error', message: FORM_MESSAGES.failed })
+        }
+    }
+
+    const bind = (id) => ({
+        name: id,
+        value: values[id] ?? '',
+        onChange: (e) => setValues((current) => ({ ...current, [id]: e.target.value })),
+        readOnly: ! endpoint || undefined,
+        disabled: sending || undefined,
+    })
+
+    return (
+        <form className="bp-widget-form" onSubmit={submit} noValidate={! endpoint || undefined}>
+            <div className="bp-form-grid">
+                {fields.map(({ item, spec }) => (
+                    <label key={item.id} className={spec.fieldType === 'textarea' ? 'bp-form-field bp-form-full' : 'bp-form-field'}>
+                        <span className="bp-form-label">{item.title}</span>
+                        {spec.fieldType === 'textarea' ? (
+                            <textarea rows={3} placeholder={spec.placeholder} {...bind(item.id)} />
+                        ) : spec.fieldType === 'select' ? (
+                            <select {...bind(item.id)} disabled={! endpoint || sending || undefined}>
+                                <option value="">{spec.placeholder.split(/ตัวเลือก:|options:/i)[0].trim() || 'กรุณาเลือก...'}</option>
+                                {spec.options.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
+                            </select>
+                        ) : (
+                            <input type={spec.fieldType} placeholder={spec.placeholder} {...bind(item.id)} />
+                        )}
+                    </label>
+                ))}
+            </div>
+            <input
+                type="text" name="website" value={trap} onChange={(e) => setTrap(e.target.value)}
+                tabIndex={-1} autoComplete="off" aria-hidden="true" className="bp-form-trap"
+            />
+            {endpoint ? (
+                <button type="submit" className="bp-demo-action" disabled={sending || undefined}>
+                    {sending ? 'กำลังส่ง...' : 'ส่งข้อมูล'}
+                </button>
+            ) : (
+                <p className="bp-form-status">{FORM_MESSAGES.preview}</p>
+            )}
+            {state.message ? (
+                <p className={`bp-form-status bp-form-${state.status}`} role={state.status === 'error' ? 'alert' : 'status'}>{state.message}</p>
+            ) : null}
+        </form>
+    )
+}
+
+const BOOKING_MESSAGES = {
+    loading: 'กำลังโหลดบริการ...',
+    closed: 'ตอนนี้ยังไม่เปิดรับจองออนไลน์',
+    failed: 'โหลดข้อมูลไม่สำเร็จ กรุณาลองใหม่',
+    noTimes: 'วันนี้ไม่มีเวลาว่าง ลองเลือกวันอื่น',
+    taken: 'เวลานี้มีคนจองแล้ว กรุณาเลือกเวลาอื่น',
+    tooMany: 'จองบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่',
+    preview: 'ส่วนจองคิวจะทำงานเมื่อสร้างเป็นโปรเจกต์ แล้วตั้งบริการและเวลาเปิดในหน้า "การจอง" ของโปรเจกต์',
+}
+
+function bookingDates(first, last, openWeekdays = null, closedDates = [], limit = 21) {
+    const [y, m, d] = String(first || '').split('-').map(Number)
+    if (! y || ! m || ! d) return []
+    const dates = []
+    for (let i = 0; i < limit; i += 1) {
+        const date = new Date(Date.UTC(y, m - 1, d + i))
+        const value = date.toISOString().slice(0, 10)
+        if (last && value > last) break
+        const isoWeekday = date.getUTCDay() === 0 ? 7 : date.getUTCDay()
+        dates.push({
+            value,
+            closed: (Array.isArray(openWeekdays) && ! openWeekdays.includes(isoWeekday)) || closedDates.includes(value),
+            weekday: new Intl.DateTimeFormat('th-TH', { weekday: 'short', timeZone: 'UTC' }).format(date),
+            label: new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(date),
+        })
+    }
+    return dates
+}
+
+function bahtLabel(price) {
+    if (price === null || price === undefined) return ''
+    return `฿${Number(price).toLocaleString('th-TH', { maximumFractionDigits: 2 })}`
+}
+
+/** What the booking section looks like before the site is a project (Builder preview). */
+function BookingPreview() {
+    return (
+        <div className="bp-booking">
+            <div className="bp-booking-step">
+                <span className="bp-form-label">1. เลือกบริการ</span>
+                <div className="bp-booking-chips">
+                    <span className="bp-booking-chip bp-booking-on">บริการตัวอย่าง · 60 นาที</span>
+                    <span className="bp-booking-chip">บริการตัวอย่าง · 30 นาที</span>
+                </div>
+            </div>
+            <div className="bp-booking-step">
+                <span className="bp-form-label">2. เลือกวันและเวลา</span>
+                <div className="bp-booking-chips">
+                    {['09:00', '10:00', '11:00', '13:00'].map((time) => <span key={time} className="bp-booking-chip">{time}</span>)}
+                </div>
+            </div>
+            <p className="bp-form-status">{BOOKING_MESSAGES.preview}</p>
+        </div>
+    )
+}
+
+/** Lets a visitor pick a service, a day and a free time, and book it. Times come from the site owner's booking desk. */
+function LiveBooking({ endpoint }) {
+    const [info, setInfo] = React.useState({ status: 'loading', services: [], first: null, last: null, openWeekdays: null, closedDates: [] })
+    const [serviceId, setServiceId] = React.useState(null)
+    const [date, setDate] = React.useState(null)
+    const [slots, setSlots] = React.useState({ status: 'idle', list: [] })
+    const [start, setStart] = React.useState(null)
+    const [form, setForm] = React.useState({ name: '', phone: '', email: '', note: '' })
+    const [trap, setTrap] = React.useState('')
+    const [state, setState] = React.useState({ status: 'idle', message: '' })
+    const sending = state.status === 'sending'
+
+    React.useEffect(() => {
+        let alive = true
+        fetch(`${endpoint}/services`, { headers: { Accept: 'application/json' } })
+            .then(async (response) => {
+                const body = await response.json().catch(() => null)
+                if (! alive) return
+                if (! response.ok || ! Array.isArray(body?.services) || body.services.length === 0) {
+                    setInfo({ status: response.status === 404 ? 'closed' : 'failed', services: [], first: null, last: null })
+                    return
+                }
+                const openWeekdays = Array.isArray(body.open_weekdays) ? body.open_weekdays : null
+                const closedDates = Array.isArray(body.closed_dates) ? body.closed_dates : []
+                setInfo({ status: 'ready', services: body.services, first: body.first_date, last: body.last_date, openWeekdays, closedDates })
+                setServiceId(body.services[0].id)
+                const firstOpen = bookingDates(body.first_date, body.last_date, openWeekdays, closedDates).find((d) => ! d.closed)
+                setDate(firstOpen ? firstOpen.value : body.first_date)
+            })
+            .catch(() => alive && setInfo({ status: 'failed', services: [], first: null, last: null }))
+        return () => { alive = false }
+    }, [endpoint])
+
+    const loadSlots = React.useCallback(async (nextService, nextDate) => {
+        if (! nextService || ! nextDate) return
+        setSlots({ status: 'loading', list: [] })
+        try {
+            const response = await fetch(`${endpoint}/slots?service=${encodeURIComponent(nextService)}&date=${encodeURIComponent(nextDate)}`, { headers: { Accept: 'application/json' } })
+            const body = await response.json().catch(() => null)
+            setSlots(response.ok && Array.isArray(body?.slots) ? { status: 'ready', list: body.slots } : { status: 'failed', list: [] })
+        } catch {
+            setSlots({ status: 'failed', list: [] })
+        }
+    }, [endpoint])
+
+    React.useEffect(() => {
+        setStart(null)
+        loadSlots(serviceId, date)
+    }, [serviceId, date, loadSlots])
+
+    if (info.status === 'loading') return <div className="bp-booking"><p className="bp-form-status">{BOOKING_MESSAGES.loading}</p></div>
+    if (info.status !== 'ready') return <div className="bp-booking"><p className="bp-form-status">{info.status === 'closed' ? BOOKING_MESSAGES.closed : BOOKING_MESSAGES.failed}</p></div>
+
+    const service = info.services.find((s) => s.id === serviceId) || info.services[0]
+    const chosen = slots.list.find((slot) => slot.start === start)
+
+    const submit = async (event) => {
+        event.preventDefault()
+        if (! start || sending) return
+        setState({ status: 'sending', message: '' })
+        try {
+            const response = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify({ service: service.id, start, ...form, website: trap }),
+            })
+            const body = await response.json().catch(() => null)
+            if (response.ok) {
+                const pending = body?.booking?.status === 'pending'
+                setState({ status: 'sent', message: `${pending ? 'ส่งคำขอจองแล้ว ร้านจะยืนยันกับคุณอีกครั้ง' : 'จองเรียบร้อยแล้ว'}: ${service.name} ${chosen ? `เวลา ${chosen.time}` : ''}`.trim() })
+                setForm({ name: '', phone: '', email: '', note: '' })
+                setStart(null)
+                loadSlots(service.id, date)
+                return
+            }
+            if (response.status === 409) {
+                setState({ status: 'error', message: BOOKING_MESSAGES.taken })
+                setStart(null)
+                loadSlots(service.id, date)
+                return
+            }
+            setState({ status: 'error', message: response.status === 429 ? BOOKING_MESSAGES.tooMany : firstErrorMessage(body) })
+        } catch {
+            setState({ status: 'error', message: FORM_MESSAGES.failed })
+        }
+    }
+
+    const field = (key) => ({
+        value: form[key],
+        onChange: (e) => setForm((current) => ({ ...current, [key]: e.target.value })),
+        disabled: sending || undefined,
+    })
+
+    return (
+        <form className="bp-booking" onSubmit={submit}>
+            <div className="bp-booking-step">
+                <span className="bp-form-label">1. เลือกบริการ</span>
+                <div className="bp-booking-chips" role="radiogroup" aria-label="บริการ">
+                    {info.services.map((s) => (
+                        <button
+                            type="button" key={s.id} role="radio" aria-checked={s.id === service.id}
+                            className={`bp-booking-chip${s.id === service.id ? ' bp-booking-on' : ''}`}
+                            onClick={() => setServiceId(s.id)}
+                        >
+                            {s.name} · {s.duration_min} นาที{s.price !== null && s.price !== undefined ? ` · ${bahtLabel(s.price)}` : ''}
+                        </button>
+                    ))}
+                </div>
+                {service.description ? <p className="bp-booking-note">{service.description}</p> : null}
+            </div>
+            <div className="bp-booking-step">
+                <span className="bp-form-label">2. เลือกวัน</span>
+                <div className="bp-booking-chips bp-booking-days" role="radiogroup" aria-label="วัน">
+                    {bookingDates(info.first, info.last, info.openWeekdays, info.closedDates).map((d) => (
+                        <button
+                            type="button" key={d.value} role="radio" aria-checked={d.value === date}
+                            className={`bp-booking-chip bp-booking-day${d.value === date ? ' bp-booking-on' : ''}`}
+                            disabled={d.closed || undefined}
+                            title={d.closed ? 'ปิดทำการ' : undefined}
+                            onClick={() => setDate(d.value)}
+                        >
+                            <small>{d.weekday}</small> {d.label}
+                        </button>
+                    ))}
+                </div>
+                <label className="bp-booking-more">
+                    <span>หรือเลือกวันอื่น</span>
+                    <input type="date" min={info.first || undefined} max={info.last || undefined} value={date || ''} onChange={(e) => e.target.value && setDate(e.target.value)} />
+                </label>
+            </div>
+            <div className="bp-booking-step">
+                <span className="bp-form-label">3. เลือกเวลา</span>
+                {slots.status === 'loading' ? <p className="bp-form-status">กำลังโหลดเวลาว่าง...</p> : null}
+                {slots.status === 'failed' ? <p className="bp-form-status bp-form-error">{BOOKING_MESSAGES.failed}</p> : null}
+                {slots.status === 'ready' && slots.list.length === 0 ? <p className="bp-form-status">{BOOKING_MESSAGES.noTimes}</p> : null}
+                {slots.list.length ? (
+                    <div className="bp-booking-chips" role="radiogroup" aria-label="เวลา">
+                        {slots.list.map((slot) => (
+                            <button
+                                type="button" key={slot.start} role="radio" aria-checked={slot.start === start}
+                                className={`bp-booking-chip${slot.start === start ? ' bp-booking-on' : ''}`}
+                                onClick={() => setStart(slot.start)}
+                            >
+                                {slot.time}
+                            </button>
+                        ))}
+                    </div>
+                ) : null}
+            </div>
+            {start ? (
+                <div className="bp-booking-step">
+                    <span className="bp-form-label">4. ข้อมูลผู้จอง</span>
+                    <div className="bp-form-grid">
+                        <label className="bp-form-field"><span className="bp-form-label">ชื่อ</span><input name="name" autoComplete="name" required {...field('name')} /></label>
+                        <label className="bp-form-field"><span className="bp-form-label">เบอร์โทร</span><input name="phone" type="tel" autoComplete="tel" required {...field('phone')} /></label>
+                        <label className="bp-form-field"><span className="bp-form-label">อีเมล (สำหรับรับการยืนยัน)</span><input name="email" type="email" autoComplete="email" {...field('email')} /></label>
+                        <label className="bp-form-field bp-form-full"><span className="bp-form-label">หมายเหตุ</span><textarea name="note" rows={2} {...field('note')} /></label>
+                    </div>
+                    <input
+                        type="text" name="website" value={trap} onChange={(e) => setTrap(e.target.value)}
+                        tabIndex={-1} autoComplete="off" aria-hidden="true" className="bp-form-trap"
+                    />
+                    <button type="submit" className="bp-demo-action" disabled={sending || undefined}>
+                        {sending ? 'กำลังจอง...' : `ยืนยันการจอง ${chosen ? chosen.time : ''}`.trim()}
+                    </button>
+                </div>
+            ) : null}
+            {state.message ? (
+                <p className={`bp-form-status bp-form-${state.status}`} role={state.status === 'error' ? 'alert' : 'status'}>{state.message}</p>
+            ) : null}
+        </form>
+    )
+}
+
 function Section({
     section,
     pageId,
@@ -79,11 +400,14 @@ function Section({
     onRunAiSection,
     onCloseAiSection,
     aiLoading,
+    formEndpoint = null,
+    bookingEndpoint = null,
 }) {
     const { type, variant, heading, body, items } = section
     const { cleanText, imageUrl, rawTag } = extractTrustedImageUrl(body)
     const { cleanHeading, widgetTag } = stripWidgetTag(heading)
-    const isFormWidget = /\[widget:form\]|แบบฟอร์ม|ติดต่อเรา|ลงทะเบียน|จองคิว|แจ้งชำระเงิน/i.test(`${heading} ${body}`) && items.length > 0
+    const isBooking = type === 'booking'
+    const isFormWidget = ! isBooking && /\[widget:form\]|แบบฟอร์ม|ติดต่อเรา|ลงทะเบียน|จองคิว|แจ้งชำระเงิน/i.test(`${heading} ${body}`) && items.length > 0
     const isNewsWidget = /\[widget:news\]|ข่าวสาร|บทความ|อัปเดต|โปรโมชั่น/i.test(`${heading} ${body}`) && items.length > 0
     const isCartWidget = /\[widget:cart\]|ตะกร้าสินค้า|รายการสินค้า|ชำระเงิน|promptpay/i.test(`${heading} ${body}`) && items.length > 0
     const editable = typeof onEdit === 'function'
@@ -194,7 +518,7 @@ function Section({
                                 ✨ สั่ง AI แก้ส่วนนี้
                             </button>
                         ) : null}
-                        {items.length < 6 ? (
+                        {! isBooking && items.length < 6 ? (
                             <button
                                 type="button"
                                 className="bp-wysiwyg-btn"
@@ -298,7 +622,11 @@ function Section({
                 ) : null}
             </div>
 
-            {isFormWidget ? (
+            {isBooking ? (
+                bookingEndpoint && ! editable ? <LiveBooking endpoint={bookingEndpoint} /> : <BookingPreview />
+            ) : isFormWidget && ! editable ? (
+                <LiveForm sectionId={section.id} items={items} endpoint={formEndpoint} />
+            ) : isFormWidget ? (
                 <form className="bp-widget-form" onSubmit={(e) => e.preventDefault()}>
                     <div className="bp-form-grid">
                         {items.map((item) => {
@@ -431,6 +759,8 @@ export function SitePage({
     onRunAiSection = null,
     onCloseAiSection = null,
     aiLoading = false,
+    formEndpoint = null,
+    bookingEndpoint = null,
 }) {
     const palette = themeColours(blueprint.theme, catalog.palettes)
     const editable = typeof onEdit === 'function'
@@ -494,6 +824,8 @@ export function SitePage({
                         onRunAiSection={onRunAiSection}
                         onCloseAiSection={onCloseAiSection}
                         aiLoading={aiLoading}
+                        formEndpoint={formEndpoint}
+                        bookingEndpoint={bookingEndpoint}
                     />
                 ))}
             </main>

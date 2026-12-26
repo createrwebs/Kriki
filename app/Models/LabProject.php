@@ -48,6 +48,42 @@ class LabProject extends Model
         return $this->hasOne(LabPublication::class);
     }
 
+    public function formEntries(): HasMany
+    {
+        return $this->hasMany(SiteFormEntry::class);
+    }
+
+    public function bookingSettings(): HasOne
+    {
+        return $this->hasOne(BookingSetting::class);
+    }
+
+    public function bookingServices(): HasMany
+    {
+        return $this->hasMany(BookingService::class)->orderBy('sort')->orderBy('id');
+    }
+
+    public function bookingHours(): HasMany
+    {
+        return $this->hasMany(BookingHour::class);
+    }
+
+    public function bookingClosures(): HasMany
+    {
+        return $this->hasMany(BookingClosure::class);
+    }
+
+    public function bookings(): HasMany
+    {
+        return $this->hasMany(Booking::class);
+    }
+
+    /** The site's booking settings, with defaults until the owner saves their own. */
+    public function bookingSettingsOrDefault(): BookingSetting
+    {
+        return $this->bookingSettings ?? $this->bookingSettings()->make();
+    }
+
     public function deployments(): HasMany
     {
         return $this->hasMany(Deployment::class)->orderByDesc('created_at');

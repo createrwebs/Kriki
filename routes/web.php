@@ -37,6 +37,8 @@ use App\Http\Controllers\Pricing\PricingController;
 use App\Http\Controllers\Studio\ProjectExportController;
 use App\Http\Controllers\Webhooks\PaypalWebhookController;
 use App\Http\Controllers\Webhooks\StripeWebhookController;
+use App\Livewire\Studio\Options\ProjectBookingsComponent;
+use App\Livewire\Studio\Options\ProjectInboxComponent;
 use App\Livewire\Studio\Options\ProjectsComponent;
 use App\Livewire\Studio\Options\StarredComponent;
 use App\Livewire\Studio\StudioComponent;
@@ -84,6 +86,21 @@ Route::get('/projects', ProjectsComponent::class)
 Route::get('/starred', StarredComponent::class)
     ->middleware('auth')
     ->name('starred');
+
+Route::get('/projects/{project}/inbox', ProjectInboxComponent::class)
+    ->middleware('auth')
+    ->name('projects.inbox');
+
+Route::get('/projects/{project}/bookings', ProjectBookingsComponent::class)
+    ->middleware('auth')
+    ->name('projects.bookings');
+
+Route::get('/bookings/cancel/{token}', [\App\Http\Controllers\Booking\BookingCancelController::class, 'show'])
+    ->middleware('throttle:30,1')
+    ->name('bookings.cancel');
+Route::post('/bookings/cancel/{token}', [\App\Http\Controllers\Booking\BookingCancelController::class, 'destroy'])
+    ->middleware('throttle:30,1')
+    ->name('bookings.cancel.confirm');
 
 Route::get('/projects/{project}/export', ProjectExportController::class)
     ->middleware('auth')

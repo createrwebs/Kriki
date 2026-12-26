@@ -4,6 +4,12 @@ use App\Http\Controllers\Api\LabPublicFormController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/lab-forms/{form}', [LabPublicFormController::class, 'show'])->middleware('throttle:120,1');
+Route::post('/site-forms/{project:uuid}/{section}', [\App\Http\Controllers\Api\SiteFormEntryController::class, 'store'])->whereUuid('section')->middleware('throttle:site-form-submissions')->name('site-forms.store');
+Route::prefix('/site-bookings/{project:uuid}')->controller(\App\Http\Controllers\Api\SiteBookingController::class)->group(function (): void {
+    Route::get('/services', 'services')->middleware('throttle:site-booking-reads')->name('site-bookings.services');
+    Route::get('/slots', 'slots')->middleware('throttle:site-booking-reads')->name('site-bookings.slots');
+    Route::post('/', 'store')->middleware('throttle:site-booking-writes')->name('site-bookings.store');
+});
 Route::post('/lab-forms/{form}/submissions', [LabPublicFormController::class, 'store'])->middleware('throttle:lab-form-submissions');
 Route::post('/lab-widgets/{module}/contact', [\App\Http\Controllers\Api\LabPublicModuleController::class, 'contact'])->middleware('throttle:lab-widget-submissions');
 Route::get('/lab-widgets/{module}/news', [\App\Http\Controllers\Api\LabPublicModuleController::class, 'news'])->middleware('throttle:120,1');

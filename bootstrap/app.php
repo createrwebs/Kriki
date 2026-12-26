@@ -48,6 +48,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '*');
         $middleware->prepend(\App\Http\Middleware\LabFormCors::class);
         $middleware->prepend(\App\Http\Middleware\LabModuleCors::class);
+        $middleware->prepend(\App\Http\Middleware\SiteFormCors::class);
         $middleware->prepend(ServeLabPublication::class);
         $middleware->prepend(ProxyViteDevServer::class);
         $middleware->prepend(\App\Http\Middleware\ServeLabRuntime::class);

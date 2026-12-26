@@ -12,6 +12,27 @@ final class TemplateCatalog
         return json_decode(file_get_contents(resource_path('builder/catalog.json')), true, 512, JSON_THROW_ON_ERROR);
     }
 
+    /** Words in a brief that point to a starting template, checked in this order. */
+    private const BRIEF_HINTS = [
+        'booking-clinic' => '/จอง|นัด|คิว|คลินิก|ทันต|ร้านทำผม|ซาลอน|สปา|นวด|booking|appointment|clinic|salon|spa|dentist/iu',
+        'company-profile' => '/บริษัท|รับเหมา|ก่อสร้าง|โรงงาน|องค์กร|company|corporate|construction|contractor/iu',
+        'storefront-demo' => '/ร้านค้า|ขายของ|ขายสินค้า|สินค้า|ตะกร้า|shop|store|e-?commerce/iu',
+    ];
+
+    /**
+     * The template an AI plan starts from when the member picked none: the first of the kind's
+     * templates whose words appear in the brief, or the kind's first template.
+     */
+    public function suggest(string $kind, string $brief): string
+    {
+        $ids = collect($this->all()['kinds'])->firstWhere('id', $kind)['template_ids'] ?? [];
+        foreach (self::BRIEF_HINTS as $templateId => $pattern) {
+            if (in_array($templateId, $ids, true) && preg_match($pattern, $brief) === 1) return $templateId;
+        }
+
+        return (string) ($ids[0] ?? '');
+    }
+
     public function blueprint(string $kind, string $templateId, string $title, string $summary = ''): array
     {
         $catalog = $this->all();

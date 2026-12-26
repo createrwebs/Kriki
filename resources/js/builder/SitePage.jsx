@@ -217,6 +217,7 @@ function BookingPreview() {
 function LiveBooking({ endpoint }) {
     const [info, setInfo] = React.useState({ status: 'loading', services: [], first: null, last: null, openWeekdays: null, closedDates: [] })
     const [serviceId, setServiceId] = React.useState(null)
+    const [staffId, setStaffId] = React.useState(null)
     const [date, setDate] = React.useState(null)
     const [slots, setSlots] = React.useState({ status: 'idle', list: [] })
     const [start, setStart] = React.useState(null)
@@ -246,11 +247,12 @@ function LiveBooking({ endpoint }) {
         return () => { alive = false }
     }, [endpoint])
 
-    const loadSlots = React.useCallback(async (nextService, nextDate) => {
+    const loadSlots = React.useCallback(async (nextService, nextDate, nextStaff = null) => {
         if (! nextService || ! nextDate) return
         setSlots({ status: 'loading', list: [] })
         try {
-            const response = await fetch(`${endpoint}/slots?service=${encodeURIComponent(nextService)}&date=${encodeURIComponent(nextDate)}`, { headers: { Accept: 'application/json' } })
+            const staffPart = nextStaff ? `&staff=${encodeURIComponent(nextStaff)}` : ''
+            const response = await fetch(`${endpoint}/slots?service=${encodeURIComponent(nextService)}&date=${encodeURIComponent(nextDate)}${staffPart}`, { headers: { Accept: 'application/json' } })
             const body = await response.json().catch(() => null)
             setSlots(response.ok && Array.isArray(body?.slots) ? { status: 'ready', list: body.slots } : { status: 'failed', list: [] })
         } catch {
@@ -260,14 +262,17 @@ function LiveBooking({ endpoint }) {
 
     React.useEffect(() => {
         setStart(null)
-        loadSlots(serviceId, date)
-    }, [serviceId, date, loadSlots])
+        loadSlots(serviceId, date, staffId)
+    }, [serviceId, date, staffId, loadSlots])
 
     if (info.status === 'loading') return <div className="bp-booking"><p className="bp-form-status">{BOOKING_MESSAGES.loading}</p></div>
     if (info.status !== 'ready') return <div className="bp-booking"><p className="bp-form-status">{info.status === 'closed' ? BOOKING_MESSAGES.closed : BOOKING_MESSAGES.failed}</p></div>
 
     const service = info.services.find((s) => s.id === serviceId) || info.services[0]
     const chosen = slots.list.find((slot) => slot.start === start)
+    const staffList = Array.isArray(service.staff) ? service.staff : []
+    // With a staff step the later steps move down by one.
+    const step = (n) => (staffList.length ? n + 1 : n)
 
     const submit = async (event) => {
         event.preventDefault()
@@ -277,21 +282,22 @@ function LiveBooking({ endpoint }) {
             const response = await fetch(endpoint, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                body: JSON.stringify({ service: service.id, start, ...form, website: trap }),
+                body: JSON.stringify({ service: service.id, start, ...form, website: trap, ...(staffId ? { staff: staffId } : {}) }),
             })
             const body = await response.json().catch(() => null)
             if (response.ok) {
                 const pending = body?.booking?.status === 'pending'
-                setState({ status: 'sent', message: `${pending ? 'ส่งคำขอจองแล้ว ร้านจะยืนยันกับคุณอีกครั้ง' : 'จองเรียบร้อยแล้ว'}: ${service.name} ${chosen ? `เวลา ${chosen.time}` : ''}`.trim() })
+                const withWhom = body?.booking?.staff ? ` กับ ${body.booking.staff}` : ''
+                setState({ status: 'sent', message: `${pending ? 'ส่งคำขอจองแล้ว ร้านจะยืนยันกับคุณอีกครั้ง' : 'จองเรียบร้อยแล้ว'}: ${service.name}${withWhom} ${chosen ? `เวลา ${chosen.time}` : ''}`.trim() })
                 setForm({ name: '', phone: '', email: '', note: '' })
                 setStart(null)
-                loadSlots(service.id, date)
+                loadSlots(service.id, date, staffId)
                 return
             }
             if (response.status === 409) {
                 setState({ status: 'error', message: BOOKING_MESSAGES.taken })
                 setStart(null)
-                loadSlots(service.id, date)
+                loadSlots(service.id, date, staffId)
                 return
             }
             setState({ status: 'error', message: response.status === 429 ? BOOKING_MESSAGES.tooMany : firstErrorMessage(body) })
@@ -315,7 +321,7 @@ function LiveBooking({ endpoint }) {
                         <button
                             type="button" key={s.id} role="radio" aria-checked={s.id === service.id}
                             className={`bp-booking-chip${s.id === service.id ? ' bp-booking-on' : ''}`}
-                            onClick={() => setServiceId(s.id)}
+                            onClick={() => { setServiceId(s.id); setStaffId(null) }}
                         >
                             {s.name} · {s.duration_min} นาที{s.price !== null && s.price !== undefined ? ` · ${bahtLabel(s.price)}` : ''}
                         </button>
@@ -323,8 +329,25 @@ function LiveBooking({ endpoint }) {
                 </div>
                 {service.description ? <p className="bp-booking-note">{service.description}</p> : null}
             </div>
+            {staffList.length ? (
+                <div className="bp-booking-step">
+                    <span className="bp-form-label">2. เลือกผู้ให้บริการ</span>
+                    <div className="bp-booking-chips" role="radiogroup" aria-label="ผู้ให้บริการ">
+                        <button type="button" role="radio" aria-checked={staffId === null} className={`bp-booking-chip${staffId === null ? ' bp-booking-on' : ''}`} onClick={() => setStaffId(null)}>ใครก็ได้</button>
+                        {staffList.map((person) => (
+                            <button
+                                type="button" key={person.id} role="radio" aria-checked={person.id === staffId}
+                                className={`bp-booking-chip${person.id === staffId ? ' bp-booking-on' : ''}`}
+                                onClick={() => setStaffId(person.id)}
+                            >
+                                {person.name}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            ) : null}
             <div className="bp-booking-step">
-                <span className="bp-form-label">2. เลือกวัน</span>
+                <span className="bp-form-label">{step(2)}. เลือกวัน</span>
                 <div className="bp-booking-chips bp-booking-days" role="radiogroup" aria-label="วัน">
                     {bookingDates(info.first, info.last, info.openWeekdays, info.closedDates).map((d) => (
                         <button
@@ -344,7 +367,7 @@ function LiveBooking({ endpoint }) {
                 </label>
             </div>
             <div className="bp-booking-step">
-                <span className="bp-form-label">3. เลือกเวลา</span>
+                <span className="bp-form-label">{step(3)}. เลือกเวลา</span>
                 {slots.status === 'loading' ? <p className="bp-form-status">กำลังโหลดเวลาว่าง...</p> : null}
                 {slots.status === 'failed' ? <p className="bp-form-status bp-form-error">{BOOKING_MESSAGES.failed}</p> : null}
                 {slots.status === 'ready' && slots.list.length === 0 ? <p className="bp-form-status">{BOOKING_MESSAGES.noTimes}</p> : null}
@@ -364,7 +387,7 @@ function LiveBooking({ endpoint }) {
             </div>
             {start ? (
                 <div className="bp-booking-step">
-                    <span className="bp-form-label">4. ข้อมูลผู้จอง</span>
+                    <span className="bp-form-label">{step(4)}. ข้อมูลผู้จอง</span>
                     <div className="bp-form-grid">
                         <label className="bp-form-field"><span className="bp-form-label">ชื่อ</span><input name="name" autoComplete="name" required {...field('name')} /></label>
                         <label className="bp-form-field"><span className="bp-form-label">เบอร์โทร</span><input name="phone" type="tel" autoComplete="tel" required {...field('phone')} /></label>

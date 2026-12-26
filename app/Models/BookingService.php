@@ -25,4 +25,9 @@ class BookingService extends Model
     {
         return $this->hasMany(Booking::class);
     }
+
+    public function staff(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(BookingStaff::class, 'booking_service_staff', 'booking_service_id', 'booking_staff_id');
+    }
 }

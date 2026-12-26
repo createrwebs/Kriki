@@ -30,6 +30,7 @@ class BookingReceivedMail extends Mailable implements ShouldQueue
         $b = $this->booking;
         $rows = [
             'บริการ' => $b->service_name,
+            'ผู้ให้บริการ' => $b->staff_name,
             'เวลา' => app(BookingCalendar::class)->describe($b),
             'ชื่อ' => $b->customer_name,
             'เบอร์โทร' => $b->phone,

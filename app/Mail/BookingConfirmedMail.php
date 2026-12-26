@@ -38,7 +38,7 @@ class BookingConfirmedMail extends Mailable implements ShouldQueue
         $cancel = url('/bookings/cancel/'.$this->cancelToken);
 
         return new Content(htmlString: '<p>สวัสดีคุณ '.e($this->booking->customer_name).'</p>'.$status
-            .'<p><strong>'.e($this->booking->service_name).'</strong><br>'.e($when).'</p>'
+            .'<p><strong>'.e($this->booking->service_name).($this->booking->staff_name ? ' กับ '.e($this->booking->staff_name) : '').'</strong><br>'.e($when).'</p>'
             .($this->booking->status === 'confirmed' ? '<p><a href="'.e(BookingIcs::googleLink($this->booking)).'">เพิ่มลงปฏิทิน Google</a> หรือเปิดไฟล์ปฏิทินที่แนบมา</p>' : '')
             .'<p>ถ้าไปไม่ได้ <a href="'.e($cancel).'">ยกเลิกการจองที่นี่</a></p>');
     }

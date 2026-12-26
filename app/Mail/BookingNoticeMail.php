@@ -40,7 +40,7 @@ class BookingNoticeMail extends Mailable implements ShouldQueue
         $calendar = app(BookingCalendar::class);
         $when = e($calendar->describe($this->booking));
         $site = e($this->booking->project?->title ?: 'เว็บไซต์');
-        $what = '<p><strong>'.e($this->booking->service_name).'</strong><br>'.$when.'</p>';
+        $what = '<p><strong>'.e($this->booking->service_name).($this->booking->staff_name ? ' กับ '.e($this->booking->staff_name) : '').'</strong><br>'.$when.'</p>';
         $lead = match ($this->kind) {
             'confirmed' => '<p>'.$site.' ยืนยันการจองของคุณแล้ว</p>',
             'moved' => '<p>'.$site.' เปลี่ยนเวลานัดของคุณเป็นเวลาใหม่ตามนี้</p>',

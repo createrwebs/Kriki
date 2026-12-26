@@ -1,4 +1,4 @@
-import { labelProblem, linkProblem, LINK_LABEL_MAX, LINK_HREF_MAX } from "./links.js";
+import { CONTACT_KEYS, contactProblems, labelProblem, linkProblem, LINK_LABEL_MAX, LINK_HREF_MAX } from "./links.js";
 import { colourProblems } from "./colors.js";
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -209,9 +209,18 @@ export function validateBlueprint(blueprint, catalog) {
     fail("template_id", "Choose a compatible template.");
   text(blueprint.title, 1, 120, "title");
   text(blueprint.summary, 0, 2000, "summary");
-  if (object(blueprint.shared, ["brand", "footer"], "shared")) {
+  if (
+    object(
+      blueprint.shared,
+      Object.hasOwn(blueprint.shared ?? {}, "contact") ? ["brand", "footer", "contact"] : ["brand", "footer"],
+      "shared",
+    )
+  ) {
     text(blueprint.shared.brand, 1, 80, "shared.brand");
     text(blueprint.shared.footer, 0, 240, "shared.footer");
+    if (Object.hasOwn(blueprint.shared, "contact"))
+      for (const [key, message] of Object.entries(contactProblems(blueprint.shared.contact)))
+        fail(`shared.contact.${key}`, message);
   }
   if (
     object(
@@ -362,6 +371,18 @@ export function editBlueprint(blueprint, operation) {
     case "update-shared":
       patch(next.shared, operation.patch, ["brand", "footer"]);
       break;
+    case "update-contact": {
+      // Empty fields are removed so the site never shows a blank phone or LINE button.
+      const contact = { ...(next.shared.contact ?? {}) };
+      for (const [key, value] of Object.entries(operation.patch ?? {})) {
+        if (!CONTACT_KEYS.includes(key)) throw new Error("Unsupported edit.");
+        if (value === null || value === undefined || (typeof value === "string" && value.trim() === "")) delete contact[key];
+        else contact[key] = value;
+      }
+      if (Object.keys(contact).length === 0) delete next.shared.contact;
+      else next.shared.contact = contact;
+      break;
+    }
     case "add-page": {
       if (next.pages.length >= 5)
         throw new Error("A draft can have up to five pages.");

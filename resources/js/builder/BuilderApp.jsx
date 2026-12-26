@@ -1448,19 +1448,15 @@ export function BuilderApp({ bootstrap }) {
                           edit({
                             type: "add-widget",
                             pageId: page.id,
-                            sectionType: "cards",
+                            sectionType: "products",
                             variant: "default",
-                            heading: "รายการสินค้าและตะกร้าสั่งซื้อ [widget:cart]",
-                            body: "เลือกสินค้าลงตะกร้าและแจ้งชำระเงินผ่าน PromptPay ได้ทันที",
-                            items: [
-                              { title: "แพ็กเกจมาตรฐาน (Standard Set) — ฿990", body: "สินค้าคุณภาพพร้อมจัดส่งฟรีทั่วประเทศ" },
-                              { title: "แพ็กเกจพรีเมียม (Premium Set) — ฿1,890", body: "ครบชุดพร้อมบริการดูแลหลังการขายพิเศษ" },
-                              { title: "บริการเสริม / สั่งทำพิเศษ — ฿450", body: "ปรับแต่งตามความต้องการของลูกค้า" },
-                            ],
+                            heading: "สินค้าของเรา",
+                            body: "เลือกสินค้า ใส่ตะกร้า แล้วสั่งซื้อได้เลย",
+                            items: [],
                           })
                         }
                       >
-                        + สินค้า & ตะกร้าชำระเงิน
+                        + สินค้าและตะกร้า (ขายได้จริง)
                       </button>
                       <button
                         type="button"

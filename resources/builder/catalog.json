@@ -2,7 +2,7 @@
   "schema_version": 1,
   "kinds": [
     {"id":"business","label":"เว็บไซต์ธุรกิจ","description":"แนะนำธุรกิจ บริการ และช่องทางติดต่อ","template_ids":["business-studio","booking-clinic"]},
-    {"id":"ecommerce","label":"ร้านค้าออนไลน์","description":"ออกแบบหน้าร้านตัวอย่าง ยังไม่รับคำสั่งซื้อหรือชำระเงิน","template_ids":["storefront-demo"]},
+    {"id":"ecommerce","label":"ร้านค้าออนไลน์","description":"หน้าร้านพร้อมตะกร้าและรับคำสั่งซื้อจริงเมื่อเพิ่มสินค้าในหลังบ้าน","template_ids":["storefront-demo"]},
     {"id":"portfolio","label":"ผลงาน","description":"เล่าแนวคิดและรวบรวมผลงาน","template_ids":["portfolio-editorial"]},
     {"id":"blog","label":"บล็อก","description":"ออกแบบบทความตัวอย่าง ยังไม่มีระบบเผยแพร่ CMS","template_ids":["blog-journal"]},
     {"id":"other","label":"อื่น ๆ","description":"เริ่มจากโครงสร้างเรียบง่ายแล้วปรับให้เข้ากับเรื่องของคุณ","template_ids":["business-studio"]}
@@ -29,7 +29,8 @@
     {"id":"text","label":"เนื้อหา","variants":["default"]},
     {"id":"cta","label":"ข้อความชวนไปต่อ","variants":["default"]},
     {"id":"cards","label":"การ์ดเนื้อหา","variants":["default"]},
-    {"id":"booking","label":"จองคิว","variants":["default"]}
+    {"id":"booking","label":"จองคิว","variants":["default"]},
+    {"id":"products","label":"สินค้า","variants":["default"]}
   ],
   "templates":[
     {
@@ -67,13 +68,12 @@
       ]
     },
     {
-      "id":"storefront-demo","label":"ร้านของใช้วันสบาย","description":"หน้าร้านตัวอย่างพร้อม cart slot สำหรับ preview; คำสั่งซื้อและ PromptPay จริงใช้ managed commerce modules","kinds":["ecommerce"],
+      "id":"storefront-demo","label":"ร้านของใช้วันสบาย","description":"หน้าร้านตัวอย่างพร้อมตะกร้าและสั่งซื้อจริง ข้อความทั้งหมดเป็นตัวอย่าง สินค้ามาจากหน้าร้านค้าในหลังบ้าน","kinds":["ecommerce"],
       "pages":[
-        {"title":"Home","route":"/","sections":[{"type":"hero","variant":"split","heading":"ของชิ้นเล็กสำหรับวันสบาย","body":"ร้านสมมติเพื่อทดลองออกแบบหน้าร้าน สินค้าและข้อความทั้งหมดเป็นตัวอย่าง ไม่มีการขายหรือรับชำระเงิน","items":[]},{"type":"feature-grid","variant":"default","heading":"ลองจัดคอลเลกชันของคุณ","body":"แนวคิดหมวดหมู่ตัวอย่าง","items":[{"title":"บนโต๊ะ","body":"จัดวางของใช้สำหรับมุมทำงาน"},{"title":"ในกระเป๋า","body":"เล่าเรื่องสิ่งของที่พกติดตัว"}]}]},
-        {"title":"สินค้าตัวอย่าง","route":"/products","sections":[{"type":"cards","variant":"default","heading":"สิ่งของในร้านสมมติ [widget:cart]","body":"รายการนี้เป็น preview; หลังติดตั้ง commerce modules จะดึงสินค้า คำนวณยอด และสร้างคำสั่งซื้อจริง","items":[{"title":"สมุดสีใบไม้","body":"สินค้าสมมติสำหรับทดสอบการ์ดเนื้อหา"},{"title":"ถุงผ้าวันสบาย","body":"สินค้าสมมติสำหรับทดสอบคำอธิบาย"}]}]},
-        {"title":"รายละเอียดตัวอย่าง","route":"/product-detail","sections":[{"type":"text","variant":"default","heading":"สมุดสีใบไม้","body":"รายละเอียดสินค้าสมมติสำหรับดูการจัดข้อความ แทนที่ด้วยข้อมูลที่ตรวจสอบได้ก่อนนำไปใช้จริง หน้านี้ยังซื้อสินค้าไม่ได้","items":[]}]},
-        {"title":"ตะกร้าตัวอย่าง","route":"/cart","sections":[{"type":"text","variant":"default","heading":"พื้นที่ออกแบบหน้าตะกร้า","body":"หน้านี้เป็นเพียงแบบร่าง ไม่มีรายการสินค้าที่บันทึกหรือการคำนวณยอดซื้อ","items":[]}]},
-        {"title":"ชำระเงินตัวอย่าง","route":"/checkout","sections":[{"type":"text","variant":"default","heading":"แบบร่างหน้าชำระเงิน","body":"ยังไม่เชื่อมระบบชำระเงิน ไม่รับข้อมูลบัตรหรือข้อมูลลูกค้า และไม่สร้างคำสั่งซื้อหรือใบเสร็จ","items":[]}]}
+        {"title":"Home","route":"/","sections":[{"type":"hero","variant":"split","heading":"ของชิ้นเล็กสำหรับวันสบาย","body":"ร้านตัวอย่างสำหรับลองออกแบบหน้าร้าน เปลี่ยนข้อความนี้เป็นเรื่องราวของร้านคุณ","items":[]},{"type":"products","variant":"default","heading":"สินค้าแนะนำ","body":"สินค้าที่แสดงตรงนี้มาจากหน้า \"ร้านค้า\" ในหลังบ้าน","items":[]},{"type":"feature-grid","variant":"default","heading":"ทำไมต้องซื้อกับเรา","body":"จุดเด่นตัวอย่าง เปลี่ยนเป็นของร้านคุณ","items":[{"title":"จัดส่งทั่วประเทศ","body":"บอกระยะเวลาและบริษัทขนส่งที่ใช้"},{"title":"เปลี่ยนไซซ์ได้","body":"บอกเงื่อนไขการเปลี่ยนหรือคืนสินค้า"}]}]},
+        {"title":"สินค้าทั้งหมด","route":"/products","sections":[{"type":"products","variant":"default","heading":"สินค้าทั้งหมด","body":"เลือกสินค้า ใส่ตะกร้า แล้วสั่งซื้อได้เลย","items":[]}]},
+        {"title":"เกี่ยวกับร้าน","route":"/about","sections":[{"type":"text","variant":"default","heading":"เรื่องราวของร้าน","body":"ข้อความตัวอย่าง เล่าที่มาของร้าน วัสดุที่ใช้ และสิ่งที่ร้านให้ความสำคัญ","items":[]}]},
+        {"title":"ติดต่อ","route":"/contact","sections":[{"type":"cta","variant":"default","heading":"สอบถามร้าน [widget:form]","body":"ฝากคำถามเรื่องสินค้า ไซซ์ หรือการจัดส่ง","items":[{"title":"ชื่อ","body":"[type:text] ชื่อของคุณ"},{"title":"เบอร์โทร","body":"[type:tel] 08x-xxx-xxxx"},{"title":"คำถาม","body":"[type:textarea] พิมพ์คำถามของคุณ"}]}]}
       ]
     },
     {

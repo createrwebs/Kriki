@@ -63,9 +63,15 @@ class LabProject extends Model
         return $this->hasMany(BookingService::class)->orderBy('sort')->orderBy('id');
     }
 
+    /** The site's own opening hours; a person's own hours are on BookingStaff::hours(). */
     public function bookingHours(): HasMany
     {
-        return $this->hasMany(BookingHour::class);
+        return $this->hasMany(BookingHour::class)->whereNull('booking_staff_id');
+    }
+
+    public function bookingStaff(): HasMany
+    {
+        return $this->hasMany(BookingStaff::class)->orderBy('sort')->orderBy('id');
     }
 
     public function bookingClosures(): HasMany

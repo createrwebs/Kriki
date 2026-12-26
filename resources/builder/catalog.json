@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "kinds": [
-    {"id":"business","label":"เว็บไซต์ธุรกิจ","description":"แนะนำธุรกิจ บริการ และช่องทางติดต่อ","template_ids":["business-studio","booking-clinic","company-profile"]},
+    {"id":"business","label":"เว็บไซต์ธุรกิจ","description":"แนะนำธุรกิจ บริการ และช่องทางติดต่อ","template_ids":["smile-dental","glow-beauty","serene-villa","cool-home-service","pro-agency","business-studio","booking-clinic","company-profile"],"fallback_template_id":"business-studio"},
     {"id":"ecommerce","label":"ร้านค้าออนไลน์","description":"หน้าร้านพร้อมตะกร้าและรับคำสั่งซื้อจริงเมื่อเพิ่มสินค้าในหลังบ้าน","template_ids":["storefront-demo"]},
     {"id":"portfolio","label":"ผลงาน","description":"เล่าแนวคิดและรวบรวมผลงาน","template_ids":["portfolio-editorial"]},
     {"id":"blog","label":"บล็อก","description":"ออกแบบบทความตัวอย่าง ยังไม่มีระบบเผยแพร่ CMS","template_ids":["blog-journal"]},
-    {"id":"other","label":"อื่น ๆ","description":"เริ่มจากโครงสร้างเรียบง่ายแล้วปรับให้เข้ากับเรื่องของคุณ","template_ids":["business-studio","booking-clinic","company-profile"]}
+    {"id":"other","label":"อื่น ๆ","description":"เริ่มจากโครงสร้างเรียบง่ายแล้วปรับให้เข้ากับเรื่องของคุณ","template_ids":["smile-dental","glow-beauty","serene-villa","cool-home-service","pro-agency","business-studio","booking-clinic","company-profile"],"fallback_template_id":"business-studio"}
   ],
   "palettes": {
     "forest":{"label":"สวนสีเขียว","background":"#f5f8f4","surface":"#ffffff","text":"#183528","accent":"#24734b"},
@@ -18,17 +18,29 @@
     "mint":{"label":"มิ้นต์สดชื่น","background":"#f1f8f6","surface":"#ffffff","text":"#13372f","accent":"#1c7563"},
     "royal":{"label":"ม่วงหลวง","background":"#f6f5fc","surface":"#ffffff","text":"#211a47","accent":"#4b36a8"},
     "temple":{"label":"แดงชาด","background":"#fdf8ee","surface":"#fffdf8","text":"#3d1c10","accent":"#9c2a1c"},
-    "slate":{"label":"หินชนวน","background":"#f4f6f8","surface":"#ffffff","text":"#1e293b","accent":"#334e68"}
+    "slate":{"label":"หินชนวน","background":"#f4f6f8","surface":"#ffffff","text":"#1e293b","accent":"#334e68"},
+    "clinic-teal":{"label":"ฟ้าเขียวคลินิก","background":"#f3fbfa","surface":"#ffffff","text":"#10302d","accent":"#0a7d74"},
+    "lavender":{"label":"ลาเวนเดอร์","background":"#f6f5fd","surface":"#ffffff","text":"#1d1b4b","accent":"#2c2799"},
+    "villa-gold":{"label":"ทรายกับทอง","background":"#f6f1e9","surface":"#fffdf8","text":"#1f1a15","accent":"#8a6a3d"},
+    "sky-blue":{"label":"ฟ้าใส","background":"#f1f5fa","surface":"#ffffff","text":"#0f2347","accent":"#1565c0"},
+    "navy-red":{"label":"กรมท่ากับแดง","background":"#f4f6fa","surface":"#ffffff","text":"#101a33","accent":"#c62334"}
   },
-  "fonts":{"sans":"Sora, sans-serif","serif":"Georgia, serif","noto-sans-thai":"'Noto Sans Thai', sans-serif","sarabun":"Sarabun, sans-serif","prompt":"Prompt, sans-serif"},
-  "font_files":{"sans":"sora:400,500,600,700","noto-sans-thai":"noto-sans-thai:400,500,600,700","sarabun":"sarabun:400,500,600,700","prompt":"prompt:400,500,600,700"},
+  "fonts":{"sans":"Sora, sans-serif","serif":"Georgia, serif","noto-sans-thai":"'Noto Sans Thai', sans-serif","sarabun":"Sarabun, sans-serif","prompt":"Prompt, sans-serif","noto-serif-thai":"'Noto Serif Thai', Georgia, serif","kanit":"Kanit, sans-serif","ibm-plex-sans-thai":"'IBM Plex Sans Thai', sans-serif"},
+  "font_files":{"sans":"sora:400,500,600,700","noto-sans-thai":"noto-sans-thai:400,500,600,700","sarabun":"sarabun:400,500,600,700","prompt":"prompt:400,500,600,700","noto-serif-thai":"noto-serif-thai:400,500,600,700","kanit":"kanit:300,400,500,600,700","ibm-plex-sans-thai":"ibm-plex-sans-thai:400,500,600,700"},
   "radii":{"soft":"16px","square":"0px"},
+  "styles": {
+    "classic":{"label":"เรียบง่าย (แบบเดิม)","description":"หน้าตาเดิมของเว็บที่สร้างก่อนมีสไตล์","heading_font":null},
+    "fresh":{"label":"สดใส สะอาดตา","description":"มุมโค้ง การ์ดมีเงา เหมาะกับคลินิกและความงาม","heading_font":"prompt"},
+    "luxe":{"label":"หรูหรา เรียบหรู","description":"ตัวหนังสือมีเชิง พื้นเข้มสลับสว่าง เหมาะกับวิลล่าและโรงแรม","heading_font":"noto-serif-thai"},
+    "bold":{"label":"มั่นใจ ชัดเจน","description":"ปุ่มมน ไอคอนใหญ่ เหมาะกับงานบริการและช่าง","heading_font":"kanit"},
+    "corporate":{"label":"องค์กร มืออาชีพ","description":"หัวข้อหนา เส้นตรง เหมาะกับบริษัทและเอเจนซี","heading_font":"ibm-plex-sans-thai"}
+  },
   "section_types":[
-    {"id":"hero","label":"ส่วนเปิดหน้า","variants":["split","centered"]},
-    {"id":"feature-grid","label":"จุดเด่น","variants":["default"]},
+    {"id":"hero","label":"ส่วนเปิดหน้า","variants":["split","centered","image","banner"]},
+    {"id":"feature-grid","label":"จุดเด่น","variants":["default","icons"]},
     {"id":"text","label":"เนื้อหา","variants":["default"]},
-    {"id":"cta","label":"ข้อความชวนไปต่อ","variants":["default"]},
-    {"id":"cards","label":"การ์ดเนื้อหา","variants":["default"]},
+    {"id":"cta","label":"ข้อความชวนไปต่อ","variants":["default","image"]},
+    {"id":"cards","label":"การ์ดเนื้อหา","variants":["default","photo"]},
     {"id":"booking","label":"จองคิว","variants":["default"]},
     {"id":"products","label":"สินค้า","variants":["default"]},
     {"id":"gallery","label":"แกลเลอรี","variants":["default"]},
@@ -37,7 +49,10 @@
     {"id":"map","label":"แผนที่และที่อยู่","variants":["default"]},
     {"id":"team","label":"ทีมงาน","variants":["default"]},
     {"id":"pricing","label":"ตารางราคา","variants":["default"]},
-    {"id":"news","label":"ข่าวและบทความ","variants":["default"]}
+    {"id":"news","label":"ข่าวและบทความ","variants":["default"]},
+    {"id":"stats","label":"ตัวเลขเด่น","variants":["default"]},
+    {"id":"steps","label":"ขั้นตอน","variants":["default"]},
+    {"id":"logos","label":"พันธมิตรและลูกค้า","variants":["default"]}
   ],
   "templates":[
     {
@@ -100,6 +115,171 @@
         {"title":"เกี่ยวกับเรา","route":"/about","sections":[{"type":"text","variant":"default","heading":"เกี่ยวกับบริษัท","body":"ข้อความตัวอย่าง เล่าประวัติ ประสบการณ์ ใบอนุญาต และทีมงานของบริษัท","items":[]},{"type":"team","variant":"default","heading":"ทีมงานของเรา","body":"ตัวอย่าง เปลี่ยนเป็นชื่อและรูปทีมงานจริง","items":[{"title":"คุณสมชาย ตัวอย่าง","body":"วิศวกรโยธา · ประสบการณ์ 15 ปี [Section Image: https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=600&q=70]"},{"title":"คุณสมหญิง ตัวอย่าง","body":"สถาปนิก · ดูแลงานออกแบบ [Section Image: https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=600&q=70]"},{"title":"คุณวิชัย ตัวอย่าง","body":"หัวหน้าช่าง · คุมงานหน้างานทุกวัน"}]},{"type":"faq","variant":"default","heading":"คำถามที่พบบ่อย","body":"","items":[{"title":"ประเมินราคาหน้างานมีค่าใช้จ่ายไหม","body":"ตัวอย่างคำตอบ ใส่เงื่อนไขจริงของบริษัทคุณ"},{"title":"รับประกันงานกี่ปี","body":"ตัวอย่างคำตอบ ใส่เงื่อนไขจริงของบริษัทคุณ"}]}]},
         {"title":"ข่าวสาร","route":"/news","sections":[{"type":"news","variant":"default","heading":"ข่าวและบทความ","body":"อัปเดตผลงานและเคล็ดลับจากทีมงาน","items":[]}]},
         {"title":"ติดต่อ","route":"/contact","sections":[{"type":"cta","variant":"default","heading":"ขอใบเสนอราคา [widget:form]","body":"กรอกข้อมูลแล้วเราจะติดต่อกลับ","items":[{"title":"ชื่อ","body":"[type:text] ชื่อของคุณ"},{"title":"เบอร์โทร","body":"[type:tel] 08x-xxx-xxxx"},{"title":"ประเภทงาน","body":"[type:select] ตัวเลือก: สร้างใหม่, รีโนเวท, ต่อเติม, งานระบบ"},{"title":"รายละเอียดงาน","body":"[type:textarea] ขนาดพื้นที่ งบประมาณ และเวลาที่อยากเริ่ม"}]},{"type":"map","variant":"default","heading":"ที่ตั้งสำนักงาน","body":"ที่อยู่ตัวอย่าง ใส่ที่อยู่จริงของบริษัทคุณ","items":[]}]}
+      ]
+    },
+    {
+      "id":"smile-dental","label":"คลินิกทันตกรรมสดใส","kinds":["business","other"],"description":"คลินิกทันตกรรมหรือคลินิกเฉพาะทาง มีบริการพร้อมภาพ ขั้นตอนนัดหมาย จองคิวออนไลน์ และรีวิว (เนื้อหาตัวอย่าง แก้ได้ทั้งหมด)","theme":{"palette":"clinic-teal","font":"noto-sans-thai","radius":"soft","style":"fresh"},
+      "pages":[
+        {"title":"หน้าแรก","route":"/","sections":[
+          {"type":"hero","variant":"image","heading":"รอยยิ้มที่มั่นใจ เริ่มต้นที่นี่","body":"คลินิกทันตกรรมครบวงจร · ทีมทันตแพทย์เฉพาะทาง เครื่องมือทันสมัย จองคิวออนไลน์ได้ตลอด 24 ชั่วโมง\n[Section Image: /assets/templates/dental-hero.svg]","items":[],"action":{"label":"นัดหมายทันตแพทย์","href":"/booking"}},
+          {"type":"stats","variant":"default","heading":"ตัวเลขที่บอกความใส่ใจ","body":"","items":[{"title":"12+","body":"ปีที่ดูแลรอยยิ้ม"},{"title":"8","body":"ทันตแพทย์เฉพาะทาง"},{"title":"15,000+","body":"ผู้รับบริการ"},{"title":"4.9","body":"คะแนนรีวิวเฉลี่ย"}]},
+          {"type":"cards","variant":"photo","heading":"ดูแลรอยยิ้มของคุณครบทุกเรื่อง","body":"บริการของเรา · ข้อความตัวอย่าง เปลี่ยนเป็นบริการ ราคา และจุดเด่นของคลินิกคุณ","items":[{"title":"จัดฟัน","body":"ทั้งแบบโลหะและแบบใส วางแผนด้วยภาพสามมิติ [Section Image: /assets/templates/dental-1.svg]"},{"title":"ฟอกสีฟัน","body":"ฟันขาวขึ้นในครั้งเดียว ปลอดภัยต่อเคลือบฟัน [Section Image: /assets/templates/dental-2.svg]"},{"title":"รากฟันเทียม","body":"ทดแทนฟันที่หายไป เคี้ยวได้มั่นใจเหมือนฟันจริง [Section Image: /assets/templates/dental-3.svg]"},{"title":"อุดฟันและขูดหินปูน","body":"ตรวจสุขภาพช่องปากทุก 6 เดือน [Section Image: /assets/templates/dental-4.svg]"},{"title":"ทันตกรรมเด็ก","body":"บรรยากาศเป็นมิตร ลูกไม่กลัวหมอฟัน [Section Image: /assets/templates/dental-5.svg]"},{"title":"ครอบฟันและวีเนียร์","body":"ปรับรูปฟันให้สวยเป็นธรรมชาติ [Section Image: /assets/templates/dental-6.svg]"}],"action":{"label":"ดูบริการทั้งหมด","href":"/services"}},
+          {"type":"steps","variant":"default","heading":"นัดหมายง่ายใน 3 ขั้นตอน","body":"ขั้นตอนการนัดหมาย · ไม่ต้องโทรรอสาย เลือกเวลาที่สะดวกได้เองจากหน้าเว็บ\n[Section Image: /assets/templates/dental-5.svg]","items":[{"title":"เลือกบริการและเวลา","body":"ดูเวลาว่างของทันตแพทย์แล้วจองได้ทันที"},{"title":"รับคำปรึกษาและแผนการรักษา","body":"ทันตแพทย์ตรวจและอธิบายทางเลือกพร้อมราคา"},{"title":"ดูแลต่อเนื่อง","body":"นัดติดตามผลและเตือนนัดทางอีเมล"}],"action":{"label":"จองคิวเลย","href":"/booking"}},
+          {"type":"cta","variant":"image","heading":"ฟันขาวสดใสขึ้นในครั้งเดียว","body":"โปรโมชันเดือนนี้ · ฟอกสีฟันพร้อมขัดฟัน ราคาพิเศษสำหรับลูกค้าที่จองออนไลน์\n[Section Image: /assets/templates/dental-2.svg]","items":[],"action":{"label":"จองฟอกสีฟัน","href":"/booking"}},
+          {"type":"logos","variant":"default","heading":"รับประกันสุขภาพหลายบริษัท","body":"ประกันที่ร่วมรายการ · ชื่อตัวอย่าง","items":[{"title":"ไทยประกัน","body":""},{"title":"สุขใจไลฟ์","body":""},{"title":"เมดิแคร์","body":""},{"title":"ฟันดีประกัน","body":""}]},
+          {"type":"testimonials","variant":"default","heading":"เสียงจากผู้รับบริการ","body":"รีวิว · ตัวอย่างข้อความ ใส่รีวิวจริงที่ลูกค้ายินดีให้เผยแพร่","items":[{"title":"คุณมะลิ","body":"หมอใจดี อธิบายละเอียด ไม่เจ็บอย่างที่กลัว"},{"title":"คุณภาคิน","body":"จองออนไลน์สะดวกมาก ไม่ต้องรอนาน"},{"title":"คุณนิดา","body":"จัดฟันใสที่นี่ ผลออกมาเป็นธรรมชาติ"}]}
+        ]},
+        {"title":"บริการ","route":"/services","sections":[
+          {"type":"hero","variant":"banner","heading":"บริการของเรา","body":"ทุกการรักษาเริ่มจากการตรวจและวางแผนร่วมกับคุณ\n[Section Image: /assets/templates/dental-hero.svg]","items":[]},
+          {"type":"feature-grid","variant":"icons","heading":"ทำไมผู้ป่วยไว้ใจเรา","body":"จุดเด่น · ข้อความตัวอย่าง","items":[{"title":"ทันตแพทย์เฉพาะทาง","body":"ทุกสาขาในคลินิกเดียว"},{"title":"ปลอดเชื้อมาตรฐานสากล","body":"ฆ่าเชื้อเครื่องมือทุกชิ้นทุกครั้ง"},{"title":"นัดหมายออนไลน์","body":"เลือกเวลาเองได้ทุกวัน"},{"title":"ดูแลด้วยใจ","body":"อธิบายทุกขั้นตอนก่อนเริ่มรักษา"}]},
+          {"type":"pricing","variant":"default","heading":"ราคาบริการเริ่มต้น","body":"ราคาตัวอย่าง เปลี่ยนเป็นราคาจริงของคลินิก","items":[{"title":"ขูดหินปูน","body":"฿800\nตรวจฟันและเอกซเรย์\nขัดฟันให้เรียบ"},{"title":"ฟอกสีฟัน [แนะนำ]","body":"฿4,500\nฟอกสีฟันในคลินิก\nชุดดูแลต่อที่บ้าน"},{"title":"จัดฟันใส","body":"เริ่ม ฿45,000\nวางแผนด้วยภาพสามมิติ\nติดตามผลทุกเดือน"}]},
+          {"type":"faq","variant":"default","heading":"คำถามที่พบบ่อย","body":"","items":[{"title":"ต้องจองล่วงหน้ากี่วัน","body":"ตัวอย่างคำตอบ ใส่เงื่อนไขจริงของคลินิก"},{"title":"ใช้ประกันสุขภาพได้ไหม","body":"ตัวอย่างคำตอบ ใส่รายชื่อประกันที่รับจริง"}]}
+        ]},
+        {"title":"จองคิว","route":"/booking","sections":[
+          {"type":"hero","variant":"banner","heading":"นัดหมายทันตแพทย์","body":"เลือกบริการ วัน และเวลาที่สะดวก แล้วรอรับอีเมลยืนยัน\n[Section Image: /assets/templates/dental-hero.svg]","items":[]},
+          {"type":"booking","variant":"default","heading":"เลือกเวลาที่สะดวก","body":"จองแล้วจะได้รับอีเมลยืนยันพร้อมลิงก์สำหรับยกเลิก","items":[]}
+        ]},
+        {"title":"เกี่ยวกับเรา","route":"/about","sections":[
+          {"type":"hero","variant":"banner","heading":"เกี่ยวกับเรา","body":"คลินิกที่อยากให้ทุกคนกล้ายิ้ม\n[Section Image: /assets/templates/dental-hero.svg]","items":[]},
+          {"type":"text","variant":"default","heading":"ดูแลรอยยิ้มด้วยมาตรฐานและความใส่ใจ","body":"เรื่องของเรา · ข้อความตัวอย่าง เล่าประวัติคลินิก ความเชี่ยวชาญ และสิ่งที่คุณใส่ใจ\n[Section Image: /assets/templates/dental-6.svg]","items":[]},
+          {"type":"team","variant":"default","heading":"ทีมทันตแพทย์","body":"ตัวอย่าง เปลี่ยนเป็นชื่อและรูปทีมจริง","items":[{"title":"ทพ.ภูมิ ตัวอย่าง","body":"ทันตแพทย์จัดฟัน"},{"title":"ทพญ.ใบเตย ตัวอย่าง","body":"ทันตแพทย์รากฟันเทียม"},{"title":"ทพญ.ฟ้าใส ตัวอย่าง","body":"ทันตแพทย์สำหรับเด็ก"}]}
+        ]},
+        {"title":"ติดต่อ","route":"/contact","sections":[
+          {"type":"hero","variant":"banner","heading":"ติดต่อเรา","body":"สอบถามได้ทุกเรื่อง ทีมงานตอบกลับภายในวันทำการ\n[Section Image: /assets/templates/dental-hero.svg]","items":[]},
+          {"type":"cta","variant":"default","heading":"ฝากคำถามถึงคลินิก [widget:form]","body":"กรอกข้อมูลแล้วเราจะติดต่อกลับ","items":[{"title":"ชื่อ","body":"[type:text] ชื่อของคุณ"},{"title":"เบอร์โทร","body":"[type:tel] 08x-xxx-xxxx"},{"title":"บริการที่สนใจ","body":"[type:select] ตัวเลือก: จัดฟัน, ฟอกสีฟัน, รากฟันเทียม, อื่นๆ"},{"title":"คำถาม","body":"[type:textarea] พิมพ์คำถามของคุณ"}]},
+          {"type":"map","variant":"default","heading":"ที่ตั้งคลินิก","body":"ที่อยู่ตัวอย่าง ใส่ที่อยู่จริงของคลินิกคุณ","items":[]}
+        ]}
+      ]
+    },
+    {
+      "id":"glow-beauty","label":"สปาและความงาม","kinds":["business","other"],"description":"คลินิกความงาม สปา หรือร้านทรีตเมนต์ มีแพ็กเกจ ทีมผู้เชี่ยวชาญ ขั้นตอนบริการ และจองคิว (เนื้อหาตัวอย่าง แก้ได้ทั้งหมด)","theme":{"palette":"lavender","font":"noto-sans-thai","radius":"soft","style":"fresh"},
+      "pages":[
+        {"title":"หน้าแรก","route":"/","sections":[
+          {"type":"hero","variant":"image","heading":"ผิวสวยสุขภาพดี ในแบบที่เป็นคุณ","body":"คลินิกดูแลผิวและสปา · ทรีตเมนต์ที่ออกแบบเฉพาะผิวคุณ โดยผู้เชี่ยวชาญที่ใส่ใจทุกขั้นตอน\n[Section Image: /assets/templates/spa-hero.svg]","items":[],"action":{"label":"จองทรีตเมนต์","href":"/booking"}},
+          {"type":"text","variant":"default","heading":"ดูแลส่วนที่ทุกคนมองเห็นเป็นอย่างแรก","body":"เกี่ยวกับเรา · ข้อความตัวอย่าง เล่าว่าร้านของคุณดูแลผิวแบบไหน ใช้ผลิตภัณฑ์อะไร และทำไมลูกค้ากลับมาซ้ำ\n[Section Image: /assets/templates/spa-1.svg]","items":[],"action":{"label":"รู้จักเรามากขึ้น","href":"/about"}},
+          {"type":"logos","variant":"default","heading":"แบรนด์ที่เราเลือกใช้","body":"ผลิตภัณฑ์ · ชื่อตัวอย่าง","items":[{"title":"ลูมิน่า","body":""},{"title":"เฮอร์บาเลีย","body":""},{"title":"อควาพิวร์","body":""},{"title":"โรสแลบ","body":""}]},
+          {"type":"stats","variant":"default","heading":"ความไว้วางใจจากลูกค้า","body":"","items":[{"title":"2,500+","body":"ลูกค้าที่ไว้ใจ"},{"title":"36,000","body":"ครั้งที่ให้บริการ"},{"title":"25+","body":"ทรีตเมนต์"},{"title":"12","body":"ผู้เชี่ยวชาญ"}]},
+          {"type":"cards","variant":"photo","heading":"ทรีตเมนต์ยอดนิยม","body":"บริการ · ราคาและเวลาเป็นตัวอย่าง","items":[{"title":"ทรีตเมนต์หน้าใส","body":"60 นาที · ผิวชุ่มชื้นทันที [Section Image: /assets/templates/spa-1.svg]"},{"title":"สปาสมุนไพร","body":"90 นาที · ผ่อนคลายทั้งตัว [Section Image: /assets/templates/spa-2.svg]"},{"title":"เลเซอร์ผิวกระจ่างใส","body":"45 นาที · ลดจุดด่างดำ [Section Image: /assets/templates/spa-3.svg]"}],"action":{"label":"ดูทรีตเมนต์ทั้งหมด","href":"/services"}},
+          {"type":"steps","variant":"default","heading":"ดูแลผิวด้วยขั้นตอนที่เหมาะกับคุณ","body":"วิธีการทำงาน · ทุกคอร์สเริ่มจากการพูดคุยและตรวจผิว\n[Section Image: /assets/templates/spa-4.svg]","items":[{"title":"ปรึกษาและตรวจผิว","body":"ผู้เชี่ยวชาญวิเคราะห์สภาพผิวและสิ่งที่คุณต้องการ"},{"title":"เลือกแพ็กเกจ","body":"เลือกคอร์สที่เหมาะกับงบและเวลา"},{"title":"รับบริการ","body":"ผ่อนคลายในห้องส่วนตัว พร้อมคำแนะนำดูแลต่อที่บ้าน"}],"action":{"label":"จองคิวปรึกษา","href":"/booking"}},
+          {"type":"testimonials","variant":"default","heading":"ลูกค้าพูดถึงเรา","body":"รีวิว · ตัวอย่างข้อความ","items":[{"title":"คุณแพรว","body":"ผิวดีขึ้นจริงตั้งแต่ครั้งแรก พนักงานน่ารักมาก"},{"title":"คุณจันทร์","body":"บรรยากาศดี ผ่อนคลาย จองง่าย"}]}
+        ]},
+        {"title":"ทรีตเมนต์","route":"/services","sections":[
+          {"type":"hero","variant":"banner","heading":"ทรีตเมนต์และราคา","body":"เลือกคอร์สที่เหมาะกับผิวคุณ\n[Section Image: /assets/templates/spa-hero.svg]","items":[]},
+          {"type":"pricing","variant":"default","heading":"แพ็กเกจยอดนิยม","body":"ราคาตัวอย่าง เปลี่ยนเป็นราคาจริงของร้าน","items":[{"title":"หน้าใสครั้งแรก","body":"฿990\nทรีตเมนต์ 60 นาที\nตรวจสภาพผิว"},{"title":"คอร์สผิวกระจ่างใส [แนะนำ]","body":"฿5,900 / 5 ครั้ง\nเลเซอร์และมาส์ก\nติดตามผลทุกครั้ง"},{"title":"สปาทั้งตัว","body":"฿2,500\nนวดน้ำมันสมุนไพร 90 นาที\nชาและขนมว่าง"}]},
+          {"type":"feature-grid","variant":"icons","heading":"มาตรฐานของเรา","body":"","items":[{"title":"ผลิตภัณฑ์อ่อนโยน","body":"คัดสรรมาเพื่อผิวแพ้ง่าย"},{"title":"ห้องสะอาดส่วนตัว","body":"ทำความสะอาดทุกครั้งหลังให้บริการ"},{"title":"ผู้เชี่ยวชาญมีใบรับรอง","body":"ผ่านการอบรมทุกคน"}]}
+        ]},
+        {"title":"จองคิว","route":"/booking","sections":[
+          {"type":"hero","variant":"banner","heading":"จองทรีตเมนต์","body":"เลือกบริการ ผู้เชี่ยวชาญ และเวลาที่สะดวก\n[Section Image: /assets/templates/spa-hero.svg]","items":[]},
+          {"type":"booking","variant":"default","heading":"เลือกเวลาที่สะดวก","body":"จองแล้วจะได้รับอีเมลยืนยันพร้อมลิงก์สำหรับยกเลิก","items":[]}
+        ]},
+        {"title":"เกี่ยวกับเรา","route":"/about","sections":[
+          {"type":"hero","variant":"banner","heading":"เกี่ยวกับเรา","body":"ดูแลคุณเหมือนดูแลคนในครอบครัว\n[Section Image: /assets/templates/spa-hero.svg]","items":[]},
+          {"type":"team","variant":"default","heading":"ทีมผู้เชี่ยวชาญ","body":"ตัวอย่าง เปลี่ยนเป็นชื่อและรูปทีมจริง","items":[{"title":"คุณริน ตัวอย่าง","body":"ผู้ก่อตั้ง"},{"title":"คุณแอม ตัวอย่าง","body":"นักบำบัดผิว"},{"title":"คุณกรีน ตัวอย่าง","body":"นักบำบัดสปา"}]},
+          {"type":"faq","variant":"default","heading":"คำถามที่พบบ่อย","body":"","items":[{"title":"ต้องเตรียมตัวอย่างไรก่อนมา","body":"ตัวอย่างคำตอบ"},{"title":"เลื่อนนัดได้ไหม","body":"ตัวอย่างคำตอบ ใส่เงื่อนไขจริงของร้าน"}]}
+        ]},
+        {"title":"ติดต่อ","route":"/contact","sections":[
+          {"type":"hero","variant":"banner","heading":"ติดต่อเรา","body":"สอบถามคอร์สหรือขอคำแนะนำได้ทุกวัน\n[Section Image: /assets/templates/spa-hero.svg]","items":[]},
+          {"type":"cta","variant":"default","heading":"ฝากข้อความถึงเรา [widget:form]","body":"กรอกข้อมูลแล้วเราจะติดต่อกลับ","items":[{"title":"ชื่อ","body":"[type:text] ชื่อของคุณ"},{"title":"เบอร์โทร","body":"[type:tel] 08x-xxx-xxxx"},{"title":"สิ่งที่อยากปรึกษา","body":"[type:textarea] เล่าเรื่องผิวของคุณ"}]},
+          {"type":"map","variant":"default","heading":"ที่ตั้งร้าน","body":"ที่อยู่ตัวอย่าง ใส่ที่อยู่จริงของร้านคุณ","items":[]}
+        ]}
+      ]
+    },
+    {
+      "id":"serene-villa","label":"วิลล่าและรีสอร์ทหรู","kinds":["business","other"],"description":"ที่พัก วิลล่า หรือรีสอร์ท มีห้องพักพร้อมภาพ ประสบการณ์ รีวิว และจองห้องพัก (เนื้อหาตัวอย่าง แก้ได้ทั้งหมด)","theme":{"palette":"villa-gold","font":"noto-sans-thai","radius":"square","style":"luxe"},
+      "pages":[
+        {"title":"หน้าแรก","route":"/","sections":[
+          {"type":"hero","variant":"image","heading":"ที่ซึ่งความสงบคือความหรูหรา","body":"ยินดีต้อนรับ · วิลล่าส่วนตัวริมทะเล สำหรับคนที่อยากพักผ่อนอย่างแท้จริง\n[Section Image: /assets/templates/villa-hero.svg]","items":[{"title":"วิลล่าสระส่วนตัว","body":""},{"title":"ห้องริมหาด","body":""},{"title":"สปาระดับโลก","body":""},{"title":"อาหารรสเลิศ","body":""}],"action":{"label":"ดูห้องพัก","href":"/rooms"}},
+          {"type":"stats","variant":"default","heading":"ออกแบบเพื่อนักเดินทางที่ใส่ใจรายละเอียด","body":"แนวคิดของเรา · ทุกรายละเอียดตั้งใจให้คุณได้พักผ่อนเต็มที่ ตั้งแต่วิวจากห้องนอนไปจนถึงผ้าปูที่นอน","items":[{"title":"28","body":"วิลล่าและห้องสวีท"},{"title":"4.9","body":"คะแนนรีวิวเฉลี่ย"},{"title":"15+","body":"ปีแห่งการต้อนรับ"}]},
+          {"type":"cards","variant":"photo","heading":"วิลล่าและห้องสวีท","body":"ห้องพักของเรา · ราคาเป็นตัวอย่าง","items":[{"title":"โอเชียนวิลล่า","body":"เริ่ม ฿12,000 / คืน [Section Image: /assets/templates/villa-2.svg]"},{"title":"การ์เดนพูลวิลล่า","body":"เริ่ม ฿8,500 / คืน [Section Image: /assets/templates/villa-5.svg]"},{"title":"สกายเพนต์เฮาส์","body":"เริ่ม ฿18,000 / คืน [Section Image: /assets/templates/villa-3.svg]"}],"action":{"label":"ดูห้องพักทั้งหมด","href":"/rooms"}},
+          {"type":"steps","variant":"default","heading":"ใช้ชีวิตเหนือกว่าห้องพัก","body":"ประสบการณ์ · กิจกรรมตัวอย่าง เปลี่ยนเป็นสิ่งที่ที่พักคุณมี\n[Section Image: /assets/templates/villa-6.svg]","items":[{"title":"สปาริมทะเล","body":"ทรีตเมนต์จากสมุนไพรท้องถิ่น"},{"title":"ดินเนอร์ส่วนตัว","body":"มื้อค่ำใต้แสงดาวริมสระของคุณ"},{"title":"ทริปออกแบบเฉพาะ","body":"ดำน้ำ ล่องเรือ หรือชมพระอาทิตย์ตก"}]},
+          {"type":"testimonials","variant":"default","heading":"เสียงจากผู้เข้าพัก","body":"รีวิว · ตัวอย่างข้อความ","items":[{"title":"คุณธนา · กรุงเทพฯ","body":"สระส่วนตัววิวทะเลสวยเกินคำบรรยาย พนักงานใส่ใจทุกอย่าง"},{"title":"คุณเอมมี่ · เชียงใหม่","body":"อาหารเช้าลอยน้ำคือที่สุด จะกลับมาอีกแน่นอน"},{"title":"คุณภูผา · ภูเก็ต","body":"เงียบสงบ เป็นส่วนตัว เหมาะกับการพักผ่อนจริงๆ"}]},
+          {"type":"cta","variant":"image","heading":"จองวิลล่าของคุณ","body":"ข้อเสนอพิเศษ · จองตรงกับเรารับอาหารเช้าลอยน้ำฟรีหนึ่งมื้อ\n[Section Image: /assets/templates/villa-2.svg]","items":[],"action":{"label":"จองห้องพัก","href":"/booking"}}
+        ]},
+        {"title":"ห้องพัก","route":"/rooms","sections":[
+          {"type":"hero","variant":"banner","heading":"ห้องพักและวิลล่า","body":"เลือกที่พักที่ใช่สำหรับทริปของคุณ\n[Section Image: /assets/templates/villa-hero.svg]","items":[]},
+          {"type":"pricing","variant":"default","heading":"ราคาห้องพัก","body":"ราคาตัวอย่างต่อคืน รวมอาหารเช้า","items":[{"title":"การ์เดนพูลวิลล่า","body":"฿8,500\nสระส่วนตัว\nเตียงคิงไซส์"},{"title":"โอเชียนวิลล่า [แนะนำ]","body":"฿12,000\nวิวทะเลเต็มตา\nสระอินฟินิตี้ส่วนตัว"},{"title":"สกายเพนต์เฮาส์","body":"฿18,000\n2 ห้องนอน\nดาดฟ้าส่วนตัว"}]},
+          {"type":"gallery","variant":"default","heading":"บรรยากาศรอบรีสอร์ท","body":"รูปตัวอย่าง เปลี่ยนเป็นรูปจริงของที่พัก","items":[{"title":"สระริมทะเล","body":"[Section Image: /assets/templates/villa-hero.svg]"},{"title":"ห้องนอน","body":"[Section Image: /assets/templates/villa-3.svg]"},{"title":"ยามเย็น","body":"[Section Image: /assets/templates/villa-2.svg]"}]}
+        ]},
+        {"title":"จองห้องพัก","route":"/booking","sections":[
+          {"type":"hero","variant":"banner","heading":"จองห้องพัก","body":"เลือกวิลล่าและวันที่เข้าพัก\n[Section Image: /assets/templates/villa-hero.svg]","items":[]},
+          {"type":"booking","variant":"default","heading":"เลือกวันที่ต้องการ","body":"จองแล้วจะได้รับอีเมลยืนยันพร้อมลิงก์สำหรับยกเลิก","items":[]}
+        ]},
+        {"title":"ข่าวสาร","route":"/news","sections":[
+          {"type":"hero","variant":"banner","heading":"เรื่องเล่าจากรีสอร์ท","body":"ข่าว โปรโมชัน และไอเดียการเดินทาง\n[Section Image: /assets/templates/villa-hero.svg]","items":[]},
+          {"type":"news","variant":"default","heading":"บทความล่าสุด","body":"อัปเดตจากทีมงาน","items":[]}
+        ]},
+        {"title":"ติดต่อ","route":"/contact","sections":[
+          {"type":"hero","variant":"banner","heading":"ติดต่อเรา","body":"ทีมต้อนรับพร้อมช่วยวางแผนทริปของคุณ\n[Section Image: /assets/templates/villa-hero.svg]","items":[]},
+          {"type":"cta","variant":"default","heading":"สอบถามการเข้าพัก [widget:form]","body":"กรอกข้อมูลแล้วเราจะติดต่อกลับ","items":[{"title":"ชื่อ","body":"[type:text] ชื่อของคุณ"},{"title":"อีเมล","body":"[type:email] you@example.com"},{"title":"จำนวนผู้เข้าพัก","body":"[type:select] ตัวเลือก: 1-2 คน, 3-4 คน, 5 คนขึ้นไป"},{"title":"ข้อความ","body":"[type:textarea] วันที่และสิ่งที่ต้องการ"}]},
+          {"type":"map","variant":"default","heading":"ที่ตั้ง","body":"ที่อยู่ตัวอย่าง ใส่ที่อยู่จริงของที่พัก","items":[]}
+        ]}
+      ]
+    },
+    {
+      "id":"cool-home-service","label":"ช่างแอร์และงานบริการ","kinds":["business","other"],"description":"งานช่าง แอร์ ไฟฟ้า ทำความสะอาด หรือบริการถึงบ้าน มีบริการเด่น ขั้นตอน ราคา และขอใบเสนอราคา (เนื้อหาตัวอย่าง แก้ได้ทั้งหมด)","theme":{"palette":"sky-blue","font":"noto-sans-thai","radius":"soft","style":"bold"},
+      "pages":[
+        {"title":"หน้าแรก","route":"/","sections":[
+          {"type":"hero","variant":"image","heading":"บ้านเย็นสบาย ทั้งครอบครัวสบายใจ","body":"ล้าง ซ่อม ติดตั้งแอร์ · ช่างมืออาชีพ นัดเวลาได้ ราคาชัดเจนก่อนเริ่มงาน\n[Section Image: /assets/templates/hvac-hero.svg]","items":[],"action":{"label":"ขอใบเสนอราคาฟรี","href":"/contact"}},
+          {"type":"feature-grid","variant":"icons","heading":"บริการของเรา","body":"","items":[{"title":"บ้านพักอาศัย","body":"ล้างและซ่อมแอร์บ้านทุกยี่ห้อ"},{"title":"อาคารพาณิชย์","body":"ดูแลระบบแอร์ร้านค้าและสำนักงาน"},{"title":"งานไฟฟ้า","body":"เดินสายไฟและตรวจระบบไฟฟ้า"},{"title":"ล้างท่อลม","body":"ลดฝุ่น ลดกลิ่น อากาศสะอาดขึ้น"}]},
+          {"type":"text","variant":"default","heading":"ซ่อมเร็ว ราคาชัด รับประกันงาน","body":"ทำไมต้องเรา · ข้อความตัวอย่าง เล่าประสบการณ์ ใบอนุญาต และพื้นที่ที่ให้บริการ\n[Section Image: /assets/templates/hvac-3.svg]","items":[],"action":{"label":"ดูราคาบริการ","href":"/services"}},
+          {"type":"stats","variant":"default","heading":"ตัวเลขที่เราภูมิใจ","body":"","items":[{"title":"10,000+","body":"งานที่ทำเสร็จ"},{"title":"30 นาที","body":"ตอบกลับเฉลี่ย"},{"title":"90 วัน","body":"รับประกันงานซ่อม"},{"title":"24 ชม.","body":"สายด่วนฉุกเฉิน"}]},
+          {"type":"steps","variant":"default","heading":"เรียกช่างง่ายใน 3 ขั้นตอน","body":"ขั้นตอน · \n[Section Image: /assets/templates/hvac-2.svg]","items":[{"title":"แจ้งอาการหรือส่งรูป","body":"ทาง LINE หรือฟอร์มบนเว็บ"},{"title":"รับราคาก่อนเริ่มงาน","body":"ช่างประเมินและแจ้งราคาให้ตัดสินใจ"},{"title":"ช่างเข้าหน้างานตรงเวลา","body":"ทำงานเรียบร้อย เก็บกวาดก่อนกลับ"}],"action":{"label":"ขอใบเสนอราคา","href":"/contact"}},
+          {"type":"testimonials","variant":"default","heading":"ลูกค้าพูดถึงเรา","body":"รีวิว · ตัวอย่างข้อความ","items":[{"title":"คุณวิทย์","body":"ช่างมาตรงเวลา อธิบายปัญหาชัดเจน แอร์เย็นเหมือนใหม่"},{"title":"ร้านกาแฟบ้านสวน","body":"ดูแลแอร์ร้านทุก 3 เดือน ไม่เคยมีปัญหา"}]}
+        ]},
+        {"title":"บริการและราคา","route":"/services","sections":[
+          {"type":"hero","variant":"banner","heading":"บริการและราคา","body":"ราคาชัดเจน ไม่มีค่าใช้จ่ายแอบแฝง\n[Section Image: /assets/templates/hvac-hero.svg]","items":[]},
+          {"type":"pricing","variant":"default","heading":"ราคาเริ่มต้น","body":"ราคาตัวอย่าง เปลี่ยนเป็นราคาจริงของคุณ","items":[{"title":"ล้างแอร์ติดผนัง","body":"฿500 / เครื่อง\nล้างคอยล์ร้อนและคอยล์เย็น\nตรวจน้ำยา"},{"title":"ล้างแอร์ 3 เครื่อง [แนะนำ]","body":"฿1,350\nประหยัดกว่า\nนัดวันเดียวจบ"},{"title":"ติดตั้งแอร์ใหม่","body":"เริ่ม ฿2,500\nรวมท่อ 4 เมตร\nรับประกันงาน 1 ปี"}]},
+          {"type":"cards","variant":"photo","heading":"งานที่เราทำ","body":"","items":[{"title":"ล้างแอร์","body":"ล้างใหญ่ล้างเล็กทุกยี่ห้อ [Section Image: /assets/templates/hvac-1.svg]"},{"title":"ล้างท่อลม","body":"อาคารและร้านค้า [Section Image: /assets/templates/hvac-2.svg]"},{"title":"ซ่อมแอร์","body":"ไม่เย็น น้ำหยด มีเสียงดัง [Section Image: /assets/templates/hvac-3.svg]"},{"title":"งานไฟฟ้า","body":"เดินสายและตรวจระบบ [Section Image: /assets/templates/hvac-4.svg]"}]},
+          {"type":"faq","variant":"default","heading":"คำถามที่พบบ่อย","body":"","items":[{"title":"ให้บริการพื้นที่ไหนบ้าง","body":"ตัวอย่างคำตอบ ใส่พื้นที่ให้บริการจริง"},{"title":"มีค่าเดินทางไหม","body":"ตัวอย่างคำตอบ"}]}
+        ]},
+        {"title":"เกี่ยวกับเรา","route":"/about","sections":[
+          {"type":"hero","variant":"banner","heading":"เกี่ยวกับเรา","body":"ทีมช่างที่คุณไว้ใจให้เข้าบ้านได้\n[Section Image: /assets/templates/hvac-hero.svg]","items":[]},
+          {"type":"team","variant":"default","heading":"ทีมช่าง","body":"ตัวอย่าง เปลี่ยนเป็นชื่อและรูปทีมจริง","items":[{"title":"ช่างต้น ตัวอย่าง","body":"หัวหน้าช่าง · 15 ปี"},{"title":"ช่างบอล ตัวอย่าง","body":"ช่างไฟฟ้า"},{"title":"ช่างนิว ตัวอย่าง","body":"ช่างแอร์"}]},
+          {"type":"logos","variant":"default","heading":"ดูแลลูกค้าองค์กร","body":"ลูกค้าบางส่วน · ชื่อตัวอย่าง","items":[{"title":"บ้านสวนคาเฟ่","body":""},{"title":"ทาวน์พลาซ่า","body":""},{"title":"คลินิกยิ้ม","body":""},{"title":"ออฟฟิศดี","body":""}]}
+        ]},
+        {"title":"ข่าวสาร","route":"/news","sections":[
+          {"type":"hero","variant":"banner","heading":"เคล็ดลับและข่าวสาร","body":"ดูแลแอร์อย่างไรให้ประหยัดไฟ\n[Section Image: /assets/templates/hvac-hero.svg]","items":[]},
+          {"type":"news","variant":"default","heading":"บทความล่าสุด","body":"อัปเดตจากทีมช่าง","items":[]}
+        ]},
+        {"title":"ติดต่อ","route":"/contact","sections":[
+          {"type":"hero","variant":"banner","heading":"ขอใบเสนอราคา","body":"แจ้งอาการหรือส่งรูป แล้วเราจะโทรกลับ\n[Section Image: /assets/templates/hvac-hero.svg]","items":[]},
+          {"type":"cta","variant":"default","heading":"แจ้งงานหรือขอราคา [widget:form]","body":"กรอกข้อมูลแล้วเราจะติดต่อกลับภายใน 30 นาทีในเวลาทำการ","items":[{"title":"ชื่อ","body":"[type:text] ชื่อของคุณ"},{"title":"เบอร์โทร","body":"[type:tel] 08x-xxx-xxxx"},{"title":"บริการที่ต้องการ","body":"[type:select] ตัวเลือก: ล้างแอร์, ซ่อมแอร์, ติดตั้งแอร์, งานไฟฟ้า"},{"title":"รายละเอียด","body":"[type:textarea] ยี่ห้อ จำนวนเครื่อง และอาการ"}]},
+          {"type":"map","variant":"default","heading":"พื้นที่ให้บริการ","body":"ที่อยู่ตัวอย่าง ใส่ที่ตั้งร้านหรือพื้นที่ให้บริการจริง","items":[]}
+        ]}
+      ]
+    },
+    {
+      "id":"pro-agency","label":"บริษัทและเอเจนซี","kinds":["business","other"],"description":"บริษัท เอเจนซี หรือที่ปรึกษา มีบริการ ผลงาน ตัวเลขความสำเร็จ ทีม ข่าวสาร และขอใบเสนอราคา (เนื้อหาตัวอย่าง แก้ได้ทั้งหมด)","theme":{"palette":"navy-red","font":"noto-sans-thai","radius":"square","style":"corporate"},
+      "pages":[
+        {"title":"หน้าแรก","route":"/","sections":[
+          {"type":"hero","variant":"image","heading":"ธุรกิจเติบโตได้ ด้วยกลยุทธ์ที่ชัดเจน","body":"ที่ปรึกษาการตลาดและแบรนด์ · เราช่วยธุรกิจไทยวางแผน ออกแบบ และวัดผลการตลาดออนไลน์อย่างเป็นระบบ\n[Section Image: /assets/templates/corp-hero.svg]","items":[],"action":{"label":"ขอใบเสนอราคา","href":"/contact"}},
+          {"type":"logos","variant":"default","heading":"ลูกค้าที่ไว้วางใจเรา","body":"ลูกค้าบางส่วน · ชื่อตัวอย่าง","items":[{"title":"โมเสก","body":""},{"title":"ดับเบิลยูเลตเตอร์","body":""},{"title":"คอยน์มาร์เก็ต","body":""},{"title":"สมาร์ทเน็ต","body":""},{"title":"อีเกิล","body":""}]},
+          {"type":"feature-grid","variant":"icons","heading":"บริการของเรา","body":"สิ่งที่เราทำ · ข้อความตัวอย่าง เปลี่ยนเป็นบริการจริงของบริษัทคุณ","items":[{"title":"กลยุทธ์การตลาด","body":"วางเป้าหมายและแผนที่วัดผลได้"},{"title":"ออกแบบแบรนด์","body":"โลโก้ สี และเสียงของแบรนด์"},{"title":"โฆษณาออนไลน์","body":"ยิงแอดและปรับตามผลลัพธ์จริง"},{"title":"รายงานและวิเคราะห์","body":"สรุปตัวเลขทุกเดือนแบบเข้าใจง่าย"}]},
+          {"type":"stats","variant":"default","heading":"ตัวเลขที่เราภูมิใจ","body":"","items":[{"title":"250+","body":"โปรเจกต์"},{"title":"98%","body":"ลูกค้าต่อสัญญา"},{"title":"12","body":"ปีประสบการณ์"},{"title":"3.4 เท่า","body":"ยอดขายเฉลี่ยที่เพิ่มขึ้น"}]},
+          {"type":"cards","variant":"photo","heading":"ผลงานล่าสุด","body":"ผลงาน · ตัวอย่าง เปลี่ยนเป็นผลงานจริง","items":[{"title":"รีแบรนด์ร้านกาแฟ","body":"ยอดขายออนไลน์เพิ่ม 2 เท่าใน 6 เดือน [Section Image: /assets/templates/corp-1.svg]"},{"title":"แคมเปญเปิดตัวสินค้า","body":"เข้าถึง 1.2 ล้านคน [Section Image: /assets/templates/corp-2.svg]"},{"title":"เว็บไซต์องค์กร","body":"ลูกค้าติดต่อผ่านเว็บเพิ่มขึ้น 60% [Section Image: /assets/templates/corp-3.svg]"}]},
+          {"type":"steps","variant":"default","heading":"เราทำงานอย่างไร","body":"กระบวนการ · \n[Section Image: /assets/templates/corp-3.svg]","items":[{"title":"ทำความเข้าใจธุรกิจ","body":"คุยเป้าหมาย ลูกค้า และคู่แข่ง"},{"title":"วางแผนและลงมือ","body":"แผนรายเดือนพร้อมงบประมาณชัดเจน"},{"title":"วัดผลและปรับปรุง","body":"รายงานทุกเดือนและปรับให้ดีขึ้นเสมอ"}]},
+          {"type":"testimonials","variant":"default","heading":"ลูกค้าพูดถึงเรา","body":"รีวิว · ตัวอย่างข้อความ","items":[{"title":"คุณอร · เจ้าของร้านกาแฟ","body":"ทีมเข้าใจธุรกิจเราจริง ตัวเลขดีขึ้นชัดเจน"},{"title":"คุณกฤษ · ผู้จัดการฝ่ายขาย","body":"รายงานอ่านง่าย ตัดสินใจได้เร็วขึ้น"}]},
+          {"type":"cta","variant":"image","heading":"พร้อมเติบโตไปกับเราหรือยัง","body":"ปรึกษาฟรี · คุยกับทีมเรา 30 นาที ไม่มีค่าใช้จ่าย\n[Section Image: /assets/templates/corp-2.svg]","items":[],"action":{"label":"นัดปรึกษาฟรี","href":"/contact"}}
+        ]},
+        {"title":"บริการ","route":"/services","sections":[
+          {"type":"hero","variant":"banner","heading":"บริการของเรา","body":"เลือกบริการเดี่ยว หรือให้เราดูแลครบวงจร\n[Section Image: /assets/templates/corp-hero.svg]","items":[]},
+          {"type":"pricing","variant":"default","heading":"แพ็กเกจรายเดือน","body":"ราคาตัวอย่าง เปลี่ยนเป็นราคาจริงของคุณ","items":[{"title":"เริ่มต้น","body":"฿15,000 / เดือน\nดูแลโซเชียล 2 ช่องทาง\nรายงานรายเดือน"},{"title":"เติบโต [แนะนำ]","body":"฿35,000 / เดือน\nโซเชียลและโฆษณาออนไลน์\nประชุมสรุปผลทุกเดือน"},{"title":"ครบวงจร","body":"เริ่ม ฿80,000 / เดือน\nกลยุทธ์ แบรนด์ และโฆษณา\nทีมดูแลเฉพาะ"}]},
+          {"type":"faq","variant":"default","heading":"คำถามที่พบบ่อย","body":"","items":[{"title":"ต้องทำสัญญาขั้นต่ำกี่เดือน","body":"ตัวอย่างคำตอบ"},{"title":"เห็นผลเมื่อไหร่","body":"ตัวอย่างคำตอบ"}]}
+        ]},
+        {"title":"เกี่ยวกับเรา","route":"/about","sections":[
+          {"type":"hero","variant":"banner","heading":"เกี่ยวกับเรา","body":"ทีมเล็กที่ทำงานใหญ่\n[Section Image: /assets/templates/corp-hero.svg]","items":[]},
+          {"type":"text","variant":"default","heading":"เราเชื่อในการตลาดที่วัดผลได้","body":"เรื่องของเรา · ข้อความตัวอย่าง เล่าประวัติบริษัท ความเชี่ยวชาญ และวิธีคิด\n[Section Image: /assets/templates/corp-4.svg]","items":[]},
+          {"type":"team","variant":"default","heading":"ทีมผู้บริหาร","body":"ตัวอย่าง เปลี่ยนเป็นชื่อและรูปทีมจริง","items":[{"title":"คุณปกรณ์ ตัวอย่าง","body":"ผู้ก่อตั้ง"},{"title":"คุณมินตรา ตัวอย่าง","body":"ผู้อำนวยการฝ่ายสร้างสรรค์"},{"title":"คุณธีร์ ตัวอย่าง","body":"หัวหน้าฝ่ายข้อมูล"}]}
+        ]},
+        {"title":"ข่าวสาร","route":"/news","sections":[
+          {"type":"hero","variant":"banner","heading":"ข่าวและบทความ","body":"ความรู้การตลาดจากทีมงาน\n[Section Image: /assets/templates/corp-hero.svg]","items":[]},
+          {"type":"news","variant":"default","heading":"บทความล่าสุด","body":"อัปเดตจากทีมงาน","items":[]}
+        ]},
+        {"title":"ติดต่อ","route":"/contact","sections":[
+          {"type":"hero","variant":"banner","heading":"ติดต่อเรา","body":"เล่าโจทย์ของคุณ แล้วเราจะเสนอแผนให้\n[Section Image: /assets/templates/corp-hero.svg]","items":[]},
+          {"type":"cta","variant":"default","heading":"ขอใบเสนอราคา [widget:form]","body":"กรอกข้อมูลแล้วเราจะติดต่อกลับภายใน 1 วันทำการ","items":[{"title":"ชื่อ","body":"[type:text] ชื่อของคุณ"},{"title":"บริษัท","body":"[type:text] ชื่อบริษัท"},{"title":"อีเมล","body":"[type:email] you@company.com"},{"title":"บริการที่สนใจ","body":"[type:select] ตัวเลือก: กลยุทธ์การตลาด, ออกแบบแบรนด์, โฆษณาออนไลน์, ทั้งหมด"},{"title":"รายละเอียด","body":"[type:textarea] เป้าหมายและงบประมาณโดยประมาณ"}]},
+          {"type":"map","variant":"default","heading":"สำนักงาน","body":"ที่อยู่ตัวอย่าง ใส่ที่อยู่จริงของบริษัท","items":[]}
+        ]}
       ]
     }
   ]

@@ -1,6 +1,7 @@
 import { anchorFor, contactLinks, opensElsewhere, safeHref } from './links.js'
 import React from 'react'
 import { themeColours } from './colors.js'
+import { headerAction, styledBody } from './styled.jsx'
 
 function extractTrustedImageUrl(text) {
     if (typeof text !== 'string' || ! text) return { cleanText: '', imageUrl: null, rawTag: '' }
@@ -1140,6 +1141,7 @@ function Section({
     postsEndpoint = null,
     routes = [],
     onFollowLink = null,
+    pageTitle = '',
 }) {
     const { type, variant, heading, body, items } = section
     const { cleanText, imageUrl, rawTag } = extractTrustedImageUrl(body)
@@ -1216,6 +1218,47 @@ function Section({
             },
         })
     }
+
+    // An element whose text the owner edits in place in the Builder, and plain text on the live site.
+    const ed = (Tag, text, commit, className) => (
+        <Tag
+            className={[className, editable ? 'bp-editable' : null].filter(Boolean).join(' ') || undefined}
+            contentEditable={editable || undefined}
+            suppressContentEditableWarning={editable || undefined}
+            onBlur={editable ? (e) => commit(e.currentTarget.textContent) : undefined}
+        >
+            {text || (editable && Tag === 'p' ? 'คลิกเพื่อเพิ่มคำอธิบายส่วนนี้...' : text)}
+        </Tag>
+    )
+    const actionNode = actionHref ? (
+        <a
+            className="bp-demo-action bp-action-link"
+            href={actionHref}
+            target={opensElsewhere(actionHref) ? '_blank' : undefined}
+            rel={opensElsewhere(actionHref) ? 'noopener noreferrer' : undefined}
+            onClick={onFollowLink && actionHref.startsWith('/') ? (e) => { e.preventDefault(); onFollowLink(actionHref) } : undefined}
+        >
+            {section.action.label}
+        </a>
+    ) : editable && type === 'cta' && ! isFormWidget ? (
+        <span className="bp-demo-action bp-action-missing" title="ตั้งปุ่มและลิงก์ได้ในแผงด้านข้าง หัวข้อ ปุ่มของส่วนนี้">ยังไม่ได้ตั้งลิงก์ปุ่ม</span>
+    ) : null
+    const custom = styledBody({
+        section,
+        cleanText,
+        imageUrl,
+        pageTitle,
+        action: actionNode,
+        ed,
+        extract: extractTrustedImageUrl,
+        commits: {
+            editable,
+            heading: { value: cleanHeading, save: commitHeading },
+            body: { save: commitBody },
+            itemTitle: commitItemTitle,
+            itemBody: (item, text) => commitItemBody(item, text),
+        },
+    })
 
     return (
         <section id={anchorFor(section.id)} className={`bp-section bp-${type} bp-${variant}${editable ? ' bp-wysiwyg-section' : ''}`}>
@@ -1324,6 +1367,7 @@ function Section({
                 </div>
             ) : null}
 
+            {custom ?? (<>
             <div className={imageUrl ? 'bp-section-grid' : undefined}>
                 <div className="bp-copy">
                     <h2
@@ -1611,19 +1655,8 @@ function Section({
                 </div>
             ) : null}
 
-            {actionHref ? (
-                <a
-                    className="bp-demo-action bp-action-link"
-                    href={actionHref}
-                    target={opensElsewhere(actionHref) ? '_blank' : undefined}
-                    rel={opensElsewhere(actionHref) ? 'noopener noreferrer' : undefined}
-                    onClick={onFollowLink && actionHref.startsWith('/') ? (e) => { e.preventDefault(); onFollowLink(actionHref) } : undefined}
-                >
-                    {section.action.label}
-                </a>
-            ) : editable && type === 'cta' && ! isFormWidget ? (
-                <span className="bp-demo-action bp-action-missing" title="ตั้งปุ่มและลิงก์ได้ในแผงด้านข้าง หัวข้อ ปุ่มของส่วนนี้">ยังไม่ได้ตั้งลิงก์ปุ่ม</span>
-            ) : null}
+            {actionNode}
+            </>)}
         </section>
     )
 }
@@ -1675,11 +1708,22 @@ export function SitePage({
             }
         }
         : null
+    // A style changes the look of every section; sites made before styles existed keep the classic look.
+    const styleId = catalog.styles && Object.hasOwn(catalog.styles, blueprint.theme.style ?? '') ? blueprint.theme.style : 'classic'
+    const styled = styleId !== 'classic'
+    const headingFont = catalog.fonts[catalog.styles?.[styleId]?.heading_font] || 'inherit'
+    const cta = styled ? headerAction(blueprint) : null
     const style = {
         '--bp-bg': palette.background, '--bp-surface': palette.surface,
         '--bp-text': palette.text, '--bp-accent': palette.accent,
         '--bp-radius': catalog.radii[blueprint.theme.radius], fontFamily: catalog.fonts[blueprint.theme.font],
+        '--bp-heading-font': headingFont,
     }
+    const pageLink = (p, className) => onSelectPage ? (
+        <button type="button" key={p.id} className={className} aria-current={p.id === page.id ? 'page' : undefined} onClick={() => onSelectPage(p.id)}>{p.title}</button>
+    ) : (
+        <a key={p.id} className={className} href={p.route} aria-current={p.id === page.id ? 'page' : undefined}>{p.title}</a>
+    )
 
     const commitBrand = (nextBrand) => {
         if (! editable) return
@@ -1698,7 +1742,7 @@ export function SitePage({
     }
 
     return (
-        <div className="bp-site" style={style}>
+        <div className={`bp-site bp-style-${styleId}${styled ? ' bp-styled' : ''}`} style={style}>
             <header className="bp-header">
                 <strong
                     className={editable ? 'bp-editable' : undefined}
@@ -1715,7 +1759,11 @@ export function SitePage({
                         <a key={p.id} href={p.route} aria-current={p.id === page.id ? 'page' : undefined}>{p.title}</a>
                     ))}
                 </nav>
-                {links.phone ? <a className="bp-header-call" href={links.phone}>โทร {contact.phone}</a> : null}
+                {cta ? (
+                    onSelectPage ? (
+                        <button type="button" className="bp-header-cta" onClick={() => followLink(cta.href)}>{cta.label}</button>
+                    ) : <a className="bp-header-cta" href={cta.href}>{cta.label}</a>
+                ) : links.phone ? <a className="bp-header-call" href={links.phone}>โทร {contact.phone}</a> : null}
             </header>
             {blueprint.kind === 'ecommerce' && ! blueprint.pages.some((p) => p.sections.some((x) => x.type === 'products')) ? <p className="bp-notice">Storefront design demo · No cart, checkout or payments connected</p> : null}
             {blueprint.kind === 'blog' ? <p className="bp-notice">Journal design demo · No publishing system connected</p> : null}
@@ -1742,41 +1790,87 @@ export function SitePage({
                         postsEndpoint={postsEndpoint}
                         routes={routes}
                         onFollowLink={followLink}
+                        pageTitle={page.title}
                     />
                 ))}
             </main>
-            <footer className="bp-footer">
-                <strong
-                    className={editable ? 'bp-editable' : undefined}
-                    contentEditable={editable || undefined}
-                    suppressContentEditableWarning={editable || undefined}
-                    onBlur={editable ? (e) => commitBrand(e.currentTarget.textContent) : undefined}
-                >
-                    {blueprint.shared.brand}
-                </strong>
-                <span
-                    className={editable ? 'bp-editable' : undefined}
-                    contentEditable={editable || undefined}
-                    suppressContentEditableWarning={editable || undefined}
-                    onBlur={editable ? (e) => commitFooter(e.currentTarget.textContent) : undefined}
-                >
-                    {blueprint.shared.footer}
-                </span>
-                {contactItems.length || contact.hours || hoursEndpoint ? (
-                    <ul className="bp-contact" aria-label="ช่องทางติดต่อ">
-                        {contactItems.map(([key, label, href]) => (
-                            <li key={key}>
-                                <a href={href} target={opensElsewhere(href) ? '_blank' : undefined} rel={opensElsewhere(href) ? 'noopener noreferrer' : undefined}>
-                                    <span className="bp-contact-kind">{CONTACT_LABELS[key]}</span> {label}
-                                </a>
-                            </li>
-                        ))}
-                        {hoursEndpoint
-                            ? <BookingHours endpoint={hoursEndpoint} typed={contact.hours} />
-                            : contact.hours ? <li><span className="bp-contact-kind">เวลาเปิด</span> {contact.hours}</li> : null}
-                    </ul>
-                ) : null}
-            </footer>
+            {styled ? (
+                <footer className="bp-footer bp-footer-cols">
+                    <div className="bp-footer-brand">
+                        <strong
+                            className={editable ? 'bp-editable' : undefined}
+                            contentEditable={editable || undefined}
+                            suppressContentEditableWarning={editable || undefined}
+                            onBlur={editable ? (e) => commitBrand(e.currentTarget.textContent) : undefined}
+                        >
+                            {blueprint.shared.brand}
+                        </strong>
+                        <span
+                            className={editable ? 'bp-editable' : undefined}
+                            contentEditable={editable || undefined}
+                            suppressContentEditableWarning={editable || undefined}
+                            onBlur={editable ? (e) => commitFooter(e.currentTarget.textContent) : undefined}
+                        >
+                            {blueprint.shared.footer}
+                        </span>
+                    </div>
+                    <nav className="bp-footer-links" aria-label="เมนูท้ายเว็บ">
+                        <h4>เมนู</h4>
+                        {blueprint.pages.filter((p) => p.navigation).map((p) => pageLink(p))}
+                    </nav>
+                    {contactItems.length || contact.hours || hoursEndpoint ? (
+                        <div className="bp-footer-contact">
+                            <h4>ติดต่อเรา</h4>
+                            <ul className="bp-contact" aria-label="ช่องทางติดต่อ">
+                                {contactItems.map(([key, label, href]) => (
+                                    <li key={key}>
+                                        <a href={href} target={opensElsewhere(href) ? '_blank' : undefined} rel={opensElsewhere(href) ? 'noopener noreferrer' : undefined}>
+                                            <span className="bp-contact-kind">{CONTACT_LABELS[key]}</span> {label}
+                                        </a>
+                                    </li>
+                                ))}
+                                {hoursEndpoint
+                                    ? <BookingHours endpoint={hoursEndpoint} typed={contact.hours} />
+                                    : contact.hours ? <li><span className="bp-contact-kind">เวลาเปิด</span> {contact.hours}</li> : null}
+                            </ul>
+                        </div>
+                    ) : null}
+                    <p className="bp-footer-copy">© {blueprint.shared.brand}</p>
+                </footer>
+            ) : (
+                <footer className="bp-footer">
+                    <strong
+                        className={editable ? 'bp-editable' : undefined}
+                        contentEditable={editable || undefined}
+                        suppressContentEditableWarning={editable || undefined}
+                        onBlur={editable ? (e) => commitBrand(e.currentTarget.textContent) : undefined}
+                    >
+                        {blueprint.shared.brand}
+                    </strong>
+                    <span
+                        className={editable ? 'bp-editable' : undefined}
+                        contentEditable={editable || undefined}
+                        suppressContentEditableWarning={editable || undefined}
+                        onBlur={editable ? (e) => commitFooter(e.currentTarget.textContent) : undefined}
+                    >
+                        {blueprint.shared.footer}
+                    </span>
+                    {contactItems.length || contact.hours || hoursEndpoint ? (
+                        <ul className="bp-contact" aria-label="ช่องทางติดต่อ">
+                            {contactItems.map(([key, label, href]) => (
+                                <li key={key}>
+                                    <a href={href} target={opensElsewhere(href) ? '_blank' : undefined} rel={opensElsewhere(href) ? 'noopener noreferrer' : undefined}>
+                                        <span className="bp-contact-kind">{CONTACT_LABELS[key]}</span> {label}
+                                    </a>
+                                </li>
+                            ))}
+                            {hoursEndpoint
+                                ? <BookingHours endpoint={hoursEndpoint} typed={contact.hours} />
+                                : contact.hours ? <li><span className="bp-contact-kind">เวลาเปิด</span> {contact.hours}</li> : null}
+                        </ul>
+                    ) : null}
+                </footer>
+            )}
             {contact.float !== false && (links.line || links.phone) ? (
                 <div className={`bp-float${onSelectPage || editable ? ' bp-float-inline' : ''}`}>
                     {links.line ? <a className="bp-float-line" href={links.line} target="_blank" rel="noopener noreferrer" aria-label="แชทกับเราทาง LINE">LINE</a> : null}

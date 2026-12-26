@@ -13,6 +13,7 @@ import { builderRequest } from "./transport.js";
 import { themeColours } from "./colors.js";
 import { anchorFor, contactProblems, labelProblem, linkProblem } from "./links.js";
 import { BlueprintPreview } from "./BlueprintPreview.jsx";
+import { SitePage } from "./SitePage.jsx";
 
 function Field({
   label,
@@ -186,6 +187,36 @@ function ContactEditor({ contact, onChange }) {
   );
 }
 
+// Names for section layouts, shown where the owner picks one.
+const VARIANT_LABELS = {
+  split: "แบ่งครึ่ง",
+  centered: "ข้อความกลางหน้า",
+  image: "ภาพเต็มความกว้าง",
+  banner: "แถบหัวหน้า",
+  default: "มาตรฐาน",
+  icons: "ไอคอน",
+  photo: "การ์ดมีภาพ",
+};
+
+// A small picture of a template's first page, drawn by the same renderer as the site itself.
+function TemplateThumb({ catalog, kind, template }) {
+  const [blueprint] = useState(() => {
+    try {
+      return createBlueprint(catalog, { kind, templateId: template.id, title: template.label });
+    } catch {
+      return null;
+    }
+  });
+  if (!blueprint) return null;
+  return (
+    <span className="builder-template-thumb" aria-hidden="true" inert="">
+      <span className="builder-template-thumb-page">
+        <SitePage blueprint={blueprint} catalog={catalog} page={blueprint.pages[0]} />
+      </span>
+    </span>
+  );
+}
+
 export function BuilderApp({ bootstrap }) {
   const { catalog, storage_ready: storageReady } = bootstrap;
   // Fixed same-origin paths: response data and query parameters never choose a URL.
@@ -229,7 +260,11 @@ export function BuilderApp({ bootstrap }) {
   const validation = blueprint ? validateBlueprint(blueprint, catalog) : {};
   const page =
     blueprint?.pages.find((p) => p.id === pageId) ?? blueprint?.pages[0];
-  const compatible = catalog.templates.filter((t) => t.kinds.includes(kind));
+  // The picker shows a kind's templates in the order the kind lists them, the styled ones first.
+  const kindTemplateIds = catalog.kinds.find((k) => k.id === kind)?.template_ids ?? [];
+  const compatible = catalog.templates
+    .filter((t) => t.kinds.includes(kind))
+    .sort((a, b) => kindTemplateIds.indexOf(a.id) - kindTemplateIds.indexOf(b.id));
 
   const refreshDrafts = async () => {
     if (!storageReady) return;
@@ -1057,15 +1092,19 @@ export function BuilderApp({ bootstrap }) {
                       aria-pressed={templateId === t.id}
                       onClick={() => setTemplateId(t.id)}
                     >
-                      <span className="builder-template-map" aria-hidden="true">
-                        {t.pages.slice(0, 3).map((p, i) => (
-                          <span key={p.route}>
-                            <i />
-                            <i />
-                            <i style={{ width: `${65 - i * 12}%` }} />
-                          </span>
-                        ))}
-                      </span>
+                      {t.theme?.style ? (
+                        <TemplateThumb key={`${kind}-${t.id}`} catalog={catalog} kind={kind} template={t} />
+                      ) : (
+                        <span className="builder-template-map" aria-hidden="true">
+                          {t.pages.slice(0, 3).map((p, i) => (
+                            <span key={p.route}>
+                              <i />
+                              <i />
+                              <i style={{ width: `${65 - i * 12}%` }} />
+                            </span>
+                          ))}
+                        </span>
+                      )}
                       <strong>{t.label}</strong>
                       <span>{t.description}</span>
                       <small>
@@ -1270,6 +1309,7 @@ export function BuilderApp({ bootstrap }) {
                   <summary>Theme & shared content</summary>
                   <div className="builder-theme-grid">
                     {[
+                      ...(catalog.styles ? [["style", "Style", catalog.styles]] : []),
                       ["palette", "Palette", catalog.palettes],
                       ["font", "Typography", catalog.fonts],
                       ["radius", "Corners", catalog.radii],
@@ -1277,7 +1317,7 @@ export function BuilderApp({ bootstrap }) {
                       <label className="builder-field" key={key}>
                         <span>{label}</span>
                         <select
-                          value={blueprint.theme[key]}
+                          value={blueprint.theme[key] ?? (key === "style" ? "classic" : "")}
                           onChange={(e) =>
                             edit({
                               type: "update-theme",
@@ -1633,7 +1673,7 @@ export function BuilderApp({ bootstrap }) {
                             .find((t) => t.id === s.type)
                             .variants.map((v) => (
                               <option key={v} value={v}>
-                                {v}
+                                {VARIANT_LABELS[v] ?? v}
                               </option>
                             ))}
                         </select>

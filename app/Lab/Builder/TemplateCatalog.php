@@ -14,6 +14,11 @@ final class TemplateCatalog
 
     /** Words in a brief that point to a starting template, checked in this order. */
     private const BRIEF_HINTS = [
+        'smile-dental' => '/ทันต|หมอฟัน|จัดฟัน|dental|dentist|orthodont/iu',
+        'glow-beauty' => '/ความงาม|ผิว|สปา|นวด|เสริมสวย|ทรีตเมนต์|เลเซอร์|beauty|skin|spa|aesthetic|massage/iu',
+        'serene-villa' => '/วิลล่า|รีสอร์ท|โรงแรม|ที่พัก|โฮมสเตย์|ห้องพัก|villa|resort|hotel|homestay/iu',
+        'pro-agency' => '/เอเจนซี|เอเจนซี่|การตลาด|ที่ปรึกษา|แบรนด์|agency|marketing|consult|branding/iu',
+        'cool-home-service' => '/แอร์|ช่าง|ซ่อม|ไฟฟ้า|ประปา|ทำความสะอาด|ติดตั้ง|hvac|air ?con|plumb|electric|repair|cleaning/iu',
         'booking-clinic' => '/จอง|นัด|คิว|คลินิก|ทันต|ร้านทำผม|ซาลอน|สปา|นวด|booking|appointment|clinic|salon|spa|dentist/iu',
         'company-profile' => '/บริษัท|รับเหมา|ก่อสร้าง|โรงงาน|องค์กร|company|corporate|construction|contractor/iu',
         'storefront-demo' => '/ร้านค้า|ขายของ|ขายสินค้า|สินค้า|ตะกร้า|shop|store|e-?commerce/iu',
@@ -21,16 +26,26 @@ final class TemplateCatalog
 
     /**
      * The template an AI plan starts from when the member picked none: the first of the kind's
-     * templates whose words appear in the brief, or the kind's first template.
+     * templates whose words appear in the brief, or the kind's general template.
      */
     public function suggest(string $kind, string $brief): string
     {
-        $ids = collect($this->all()['kinds'])->firstWhere('id', $kind)['template_ids'] ?? [];
+        $definition = collect($this->all()['kinds'])->firstWhere('id', $kind) ?? [];
+        $ids = $definition['template_ids'] ?? [];
         foreach (self::BRIEF_HINTS as $templateId => $pattern) {
             if (in_array($templateId, $ids, true) && preg_match($pattern, $brief) === 1) return $templateId;
         }
 
-        return (string) ($ids[0] ?? '');
+        return self::fallback($definition);
+    }
+
+    /** The template for a brief that names nothing specific: a general one, not the first in the picker. */
+    private static function fallback(array $kind): string
+    {
+        $ids = $kind['template_ids'] ?? [];
+        $fallback = $kind['fallback_template_id'] ?? null;
+
+        return (string) (is_string($fallback) && in_array($fallback, $ids, true) ? $fallback : ($ids[0] ?? ''));
     }
 
     /** Kinds a member gets without choosing one, where a brief that plainly asks for a shop moves the plan to the shop kind. */
@@ -56,7 +71,7 @@ final class TemplateCatalog
             if ($shop !== null) return [(string) $shop['id'], 'storefront-demo'];
         }
 
-        return [$kind, (string) ($ids[0] ?? '')];
+        return [$kind, self::fallback($kinds->firstWhere('id', $kind) ?? [])];
     }
 
     public function blueprint(string $kind, string $templateId, string $title, string $summary = ''): array
@@ -91,7 +106,8 @@ final class TemplateCatalog
             'title' => $title,
             'summary' => $summary,
             'shared' => ['brand' => mb_substr($title, 0, 80), 'footer' => 'ข้อมูลและเนื้อหาตัวอย่างสมมติ'],
-            'theme' => ['palette' => 'forest', 'font' => 'sans', 'radius' => 'soft'],
+            // A template brings its own look; the older templates keep the classic one.
+            'theme' => $template['theme'] ?? ['palette' => 'forest', 'font' => 'sans', 'radius' => 'soft'],
             'pages' => $pages,
         ]);
     }

@@ -57,7 +57,7 @@ final class BuilderAiTest extends TestCase
             'prompt' => 'เว็บคลินิกทันตกรรม ให้ลูกค้าจองคิวออนไลน์ เลือกหมอได้', 'kind' => 'business', 'title' => 'คลินิก',
         ]);
 
-        $this->assertAskedWithTemplate('booking-clinic');
+        $this->assertAskedWithTemplate('smile-dental');
     }
 
     public function test_a_template_the_member_chose_is_kept(): void
@@ -80,7 +80,11 @@ final class BuilderAiTest extends TestCase
         $this->assertSame('company-profile', $catalog->suggest('business', 'บริษัทรับเหมาก่อสร้าง ขอใบเสนอราคา'));
         $this->assertSame('business-studio', $catalog->suggest('business', 'ร้านกาแฟเล็ก ๆ แนะนำเมนู'));
         $this->assertSame('storefront-demo', $catalog->suggest('ecommerce', 'คลินิก จองคิว'));
-        $this->assertSame('booking-clinic', $catalog->suggest('other', 'Dental clinic with online booking'));
+        $this->assertSame('smile-dental', $catalog->suggest('other', 'Dental clinic with online booking'));
+        $this->assertSame('glow-beauty', $catalog->suggest('business', 'คลินิกความงาม ดูแลผิวหน้า'));
+        $this->assertSame('serene-villa', $catalog->suggest('business', 'วิลล่าริมทะเล มีสระส่วนตัว'));
+        $this->assertSame('cool-home-service', $catalog->suggest('business', 'ร้านล้างแอร์และซ่อมแอร์ถึงบ้าน'));
+        $this->assertSame('pro-agency', $catalog->suggest('business', 'เอเจนซีการตลาดออนไลน์'));
     }
 
     public function test_a_shop_brief_under_the_default_kind_becomes_an_online_shop(): void
@@ -89,7 +93,7 @@ final class BuilderAiTest extends TestCase
 
         $this->assertSame(['ecommerce', 'storefront-demo'], $catalog->suggestPlan('business', 'ร้านขายเสื้อยืดออนไลน์ ลูกค้าหยิบใส่ตะกร้าแล้วจ่ายด้วยพร้อมเพย์'));
         $this->assertSame(['ecommerce', 'storefront-demo'], $catalog->suggestPlan('other', 'An online store for handmade soap'));
-        $this->assertSame(['business', 'booking-clinic'], $catalog->suggestPlan('business', 'คลินิกจองคิว มีขายสินค้าดูแลฟันด้วย'));
+        $this->assertSame(['business', 'booking-clinic'], $catalog->suggestPlan('business', 'คลินิกจองคิว มีขายสินค้าด้วย'));
         $this->assertSame(['business', 'business-studio'], $catalog->suggestPlan('business', 'ร้านกาแฟเล็ก ๆ แนะนำเมนู'));
         $this->assertSame(['portfolio', 'portfolio-editorial'], $catalog->suggestPlan('portfolio', 'ขายภาพถ่าย'));
     }

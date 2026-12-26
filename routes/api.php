@@ -9,6 +9,7 @@ Route::prefix('/site-shop/{project:uuid}')->controller(\App\Http\Controllers\Api
     Route::get('/products', 'products')->middleware('throttle:site-booking-reads')->name('site-shop.products');
     Route::post('/orders', 'store')->middleware('throttle:site-shop-orders')->name('site-shop.orders.store');
     Route::get('/orders/{number}', 'show')->middleware('throttle:site-booking-reads')->name('site-shop.orders.show');
+    Route::post('/orders/{number}/slip', 'slip')->middleware('throttle:site-shop-orders')->name('site-shop.orders.slip');
 });
 Route::prefix('/site-bookings/{project:uuid}')->controller(\App\Http\Controllers\Api\SiteBookingController::class)->group(function (): void {
     Route::get('/services', 'services')->middleware('throttle:site-booking-reads')->name('site-bookings.services');

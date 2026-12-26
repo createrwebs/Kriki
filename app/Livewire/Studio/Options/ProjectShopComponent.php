@@ -7,13 +7,17 @@ use App\Lab\Shop\OrderStateError;
 use App\Lab\Shop\ShopOrders;
 use App\Livewire\Studio\Traits\HasStudioChrome;
 use App\Models\LabProject;
+use App\Lab\Modules\PromptPayQr;
 use App\Models\Order;
+use App\Models\OrderPayment;
 use App\Models\Product;
 use App\Support\Seo\PageSeo;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -55,6 +59,9 @@ class ProjectShopComponent extends Component
             'free_shipping_over' => $settings->free_shipping_over_satang === null ? '' : $this->baht($settings->free_shipping_over_satang),
             'order_hold_hours' => $settings->order_hold_hours,
             'accept_orders' => $settings->accept_orders,
+            'promptpay_type' => $settings->promptpay_type ?? 'phone',
+            'promptpay_id' => $settings->promptpay_id ?? '',
+            'promptpay_name' => $settings->promptpay_name ?? '',
         ];
     }
 
@@ -72,6 +79,18 @@ class ProjectShopComponent extends Component
     {
         $this->validate(["tracking.$orderId" => ['nullable', 'string', 'max:80']]);
         $this->change($orderId, fn (Order $order, ShopOrders $orders) => $orders->markShipped($order, $this->tracking[$orderId] ?? null));
+    }
+
+    public function acceptSlip(int $paymentId): void
+    {
+        $payment = $this->payment($paymentId);
+        $this->change($payment->order_id, fn (Order $order, ShopOrders $orders) => $orders->acceptSlip($payment, auth()->user()));
+    }
+
+    public function rejectSlip(int $paymentId): void
+    {
+        $payment = $this->payment($paymentId);
+        $this->change($payment->order_id, fn (Order $order, ShopOrders $orders) => $orders->rejectSlip($payment, auth()->user()));
     }
 
     public function cancelOrder(int $orderId): void
@@ -156,25 +175,41 @@ class ProjectShopComponent extends Component
             'settingsForm.free_shipping_over' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
             'settingsForm.order_hold_hours' => ['required', 'integer', 'min:1', 'max:720'],
             'settingsForm.accept_orders' => ['boolean'],
+            'settingsForm.promptpay_type' => ['required', Rule::in(['phone', 'national_id', 'ewallet'])],
+            'settingsForm.promptpay_id' => ['nullable', 'string', 'max:30'],
+            'settingsForm.promptpay_name' => ['nullable', 'string', 'max:120'],
         ], attributes: [
             'settingsForm.shipping_fee' => __('studio.Shipping fee (baht)'),
             'settingsForm.free_shipping_over' => __('studio.Free shipping from (baht)'),
             'settingsForm.order_hold_hours' => __('studio.Hold stock for unpaid orders (hours)'),
         ])['settingsForm'];
 
+        $promptpayId = null;
+        if (filled($data['promptpay_id'] ?? null)) {
+            try {
+                $promptpayId = PromptPayQr::sanitizeRecipient($data['promptpay_type'], $data['promptpay_id']);
+            } catch (HttpException) {
+                throw ValidationException::withMessages(['settingsForm.promptpay_id' => __('studio.Check the PromptPay number: a phone number has 10 digits, an ID card 13, an e-wallet 15.')]);
+            }
+        }
+
         $this->project->shopSettings()->updateOrCreate([], [
             'shipping_fee_satang' => (int) round(((float) $data['shipping_fee']) * 100),
             'free_shipping_over_satang' => ($data['free_shipping_over'] ?? '') === '' || $data['free_shipping_over'] === null ? null : (int) round(((float) $data['free_shipping_over']) * 100),
             'order_hold_hours' => (int) $data['order_hold_hours'],
             'accept_orders' => (bool) ($data['accept_orders'] ?? false),
+            'promptpay_type' => $promptpayId ? $data['promptpay_type'] : null,
+            'promptpay_id' => $promptpayId,
+            'promptpay_name' => filled($data['promptpay_name'] ?? null) ? trim($data['promptpay_name']) : null,
         ]);
+        $this->settingsForm['promptpay_id'] = $promptpayId ?? '';
         $this->project->unsetRelation('shopSettings');
         $this->dispatch('shop-settings-saved');
     }
 
     public function render(): View
     {
-        $orders = $this->project->orders()->with('items')
+        $orders = $this->project->orders()->with('items', 'payments')
             ->when($this->statusFilter === 'open', fn ($q) => $q->whereIn('status', ['awaiting_payment', 'paid']))
             ->when(in_array($this->statusFilter, Order::STATUSES, true), fn ($q) => $q->where('status', $this->statusFilter))
             ->latest()->latest('id')->paginate(20);
@@ -205,6 +240,14 @@ class ProjectShopComponent extends Component
         }
 
         return $options === [] ? null : $options;
+    }
+
+    private function payment(int $paymentId): OrderPayment
+    {
+        $this->authorizeOwner($this->project);
+
+        return OrderPayment::query()->whereKey($paymentId)
+            ->whereHas('order', fn ($query) => $query->where('lab_project_id', $this->project->id))->firstOrFail();
     }
 
     private function change(int $orderId, \Closure $action): void

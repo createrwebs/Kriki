@@ -22,6 +22,8 @@ Route::prefix('/site-bookings/{project:uuid}')->controller(\App\Http\Controllers
     Route::get('/services', 'services')->middleware('throttle:site-booking-reads')->name('site-bookings.services');
     Route::get('/slots', 'slots')->middleware('throttle:site-booking-reads')->name('site-bookings.slots');
     Route::post('/', 'store')->middleware('throttle:site-booking-writes')->name('site-bookings.store');
+    Route::post('/deposit', 'deposit')->middleware('throttle:site-booking-writes')->name('site-bookings.deposit');
+    Route::get('/booking', 'booking')->middleware('throttle:site-booking-reads')->name('site-bookings.booking');
 });
 Route::post('/lab-forms/{form}/submissions', [LabPublicFormController::class, 'store'])->middleware('throttle:lab-form-submissions');
 Route::post('/lab-widgets/{module}/contact', [\App\Http\Controllers\Api\LabPublicModuleController::class, 'contact'])->middleware('throttle:lab-widget-submissions');

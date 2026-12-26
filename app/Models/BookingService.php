@@ -8,12 +8,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** Something a site's visitors can book, such as a 60-minute cleaning. Capacity is how many people one time can take. */
-#[Fillable(['name', 'description', 'duration_min', 'price_satang', 'capacity', 'active', 'sort'])]
+#[Fillable(['name', 'description', 'duration_min', 'price_satang', 'deposit_satang', 'capacity', 'active', 'sort'])]
 class BookingService extends Model
 {
     protected function casts(): array
     {
-        return ['duration_min' => 'integer', 'price_satang' => 'integer', 'capacity' => 'integer', 'active' => 'boolean', 'sort' => 'integer'];
+        return ['duration_min' => 'integer', 'price_satang' => 'integer', 'deposit_satang' => 'integer', 'capacity' => 'integer', 'active' => 'boolean', 'sort' => 'integer'];
     }
 
     public function project(): BelongsTo

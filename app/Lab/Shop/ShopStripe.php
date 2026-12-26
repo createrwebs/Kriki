@@ -2,6 +2,7 @@
 
 namespace App\Lab\Shop;
 
+use App\Lab\Booking\BookingDeposits;
 use App\Models\LabProject;
 use App\Models\Order;
 use App\Models\OrderPayment;
@@ -18,7 +19,7 @@ use RuntimeException;
  */
 final class ShopStripe
 {
-    public function __construct(private readonly ShopOrders $orders, private readonly StripeGateway $gateway) {}
+    public function __construct(private readonly ShopOrders $orders, private readonly StripeGateway $gateway, private readonly BookingDeposits $deposits) {}
 
     /**
      * Opens a Checkout session for the order's exact total and returns the address to send the buyer to.
@@ -87,6 +88,12 @@ final class ShopStripe
         $session = $event['data']['object'] ?? [];
         if (! in_array($type, ['checkout.session.completed', 'checkout.session.async_payment_succeeded', 'checkout.session.async_payment_failed'], true)) return;
         if (($session['object'] ?? null) !== 'checkout.session' || ! filled($session['id'] ?? null)) return;
+        // The same Stripe account takes booking deposits; those sessions say so in their metadata.
+        if (($session['metadata']['krikkit_kind'] ?? null) === 'booking') {
+            $this->deposits->handle($project, $type, $session);
+
+            return;
+        }
 
         $paidOrder = DB::transaction(function () use ($project, $type, $session): ?Order {
             $payment = OrderPayment::query()->where('method', 'stripe')->where('provider_ref', (string) $session['id'])

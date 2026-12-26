@@ -41,6 +41,8 @@ final class BookingDepositTest extends TestCase
         $this->seed(InstallerSeeder::class);
         $this->markInstalled();
         Mail::fake();
+        // The return address must be a real web address on the site, so the app needs one (CI leaves APP_URL empty).
+        config(['app.url' => 'https://app.krikkit.test']);
         $this->travelTo(CarbonImmutable::parse('2026-12-28 01:00:00'));
         $this->withHeaders(['Origin' => $this->origin()]);
 

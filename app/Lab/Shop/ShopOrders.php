@@ -5,6 +5,7 @@ namespace App\Lab\Shop;
 use App\Mail\OrderPaidMail;
 use App\Mail\OrderShippedMail;
 use App\Mail\PaymentSlipReceivedMail;
+use App\Models\DiscountCode;
 use App\Models\LabProject;
 use App\Models\Order;
 use App\Models\OrderPayment;
@@ -25,6 +26,32 @@ final class ShopOrders
 {
     private const NUMBER_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
+    public function __construct(private readonly ShopDiscounts $discounts) {}
+
+    /**
+     * What a cart would cost, with a code if one is typed. Checks stock and choices loosely: placing the order checks them for real.
+     *
+     * @param  list<array{product: int, qty: int}>  $items
+     * @return array{subtotal: int, discount: int, shipping: int, total: int, code: ?string, label: ?string}
+     *
+     * @throws ValidationException
+     */
+    public function quote(LabProject $project, array $items, ?string $code): array
+    {
+        $ids = array_values(array_unique(array_map(fn (array $item) => (int) $item['product'], $items)));
+        $prices = Product::query()->where('lab_project_id', $project->id)->where('active', true)->whereIn('id', $ids)->pluck('price_satang', 'id');
+        $subtotal = 0;
+        foreach ($items as $index => $item) {
+            if (! $prices->has((int) $item['product'])) throw ValidationException::withMessages(["items.$index.product" => 'สินค้านี้ไม่มีขายแล้ว']);
+            $subtotal += $prices[(int) $item['product']] * (int) $item['qty'];
+        }
+        $discountCode = filled($code) ? $this->discounts->usable($project, (string) $code, $subtotal) : null;
+        $discount = $discountCode?->discountOn($subtotal) ?? 0;
+        $shipping = $project->shopSettingsOrDefault()->shippingFor($subtotal - $discount);
+
+        return ['subtotal' => $subtotal, 'discount' => $discount, 'shipping' => $shipping, 'total' => $subtotal - $discount + $shipping, 'code' => $discountCode?->code, 'label' => $discountCode?->label()];
+    }
+
     /**
      * @param  list<array{product: int, qty: int, choice?: ?string}>  $items
      * @param  array{name: string, phone: string, email?: ?string}  $customer
@@ -32,7 +59,7 @@ final class ShopOrders
      *
      * @throws ShopClosed|OutOfStock|ValidationException
      */
-    public function place(LabProject $project, array $items, array $customer, string $address, ?string $note, string $idempotencyKey, ?string $ipHash = null): array
+    public function place(LabProject $project, array $items, array $customer, string $address, ?string $note, string $idempotencyKey, ?string $ipHash = null, ?string $code = null): array
     {
         $token = $this->tokenFor($project, $idempotencyKey);
         $existing = $project->orders()->where('idempotency_key', $idempotencyKey)->first();
@@ -42,7 +69,7 @@ final class ShopOrders
         if (! $settings->accept_orders) throw new ShopClosed;
 
         try {
-            $order = DB::transaction(function () use ($project, $items, $customer, $address, $note, $idempotencyKey, $ipHash, $settings, $token): Order {
+            $order = DB::transaction(function () use ($project, $items, $customer, $address, $note, $idempotencyKey, $ipHash, $settings, $token, $code): Order {
                 $ids = array_values(array_unique(array_map(fn (array $item) => (int) $item['product'], $items)));
                 $products = Product::query()->where('lab_project_id', $project->id)->whereIn('id', $ids)
                     ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
@@ -68,18 +95,26 @@ final class ShopOrders
                     $product = $products[$productId];
                     if ($product->stock !== null && $product->stock < $qty) throw new OutOfStock($product->name, $product->stock);
                 }
+
+                $subtotal = array_sum(array_map(fn (array $line) => $line[0]->price_satang * $line[2], $lines));
+                // The code's row stays locked until the order is saved, so its last use goes to one buyer only.
+                $discountCode = filled($code) ? $this->discounts->usable($project, (string) $code, $subtotal, lock: true) : null;
+                $discount = $discountCode?->discountOn($subtotal) ?? 0;
+                $shipping = $settings->shippingFor($subtotal - $discount);
+
                 foreach ($wanted as $productId => $qty) {
                     if ($products[$productId]->stock !== null) Product::query()->whereKey($productId)->decrement('stock', $qty);
                 }
-
-                $subtotal = array_sum(array_map(fn (array $line) => $line[0]->price_satang * $line[2], $lines));
-                $shipping = $settings->shippingFor($subtotal);
+                if ($discountCode) DiscountCode::query()->whereKey($discountCode->id)->increment('used_count');
                 $order = $project->orders()->create([
                     'number' => $this->freshNumber($project),
                     'status' => 'awaiting_payment',
                     'subtotal_satang' => $subtotal,
                     'shipping_satang' => $shipping,
-                    'total_satang' => $subtotal + $shipping,
+                    'discount_code_id' => $discountCode?->id,
+                    'discount_code' => $discountCode?->code,
+                    'discount_satang' => $discount,
+                    'total_satang' => $subtotal - $discount + $shipping,
                     'customer' => ['name' => $customer['name'], 'phone' => $customer['phone'], 'email' => $customer['email'] ?? null],
                     'shipping_address' => $address,
                     'note' => $note,
@@ -174,6 +209,10 @@ final class ShopOrders
                 if ($item->product_id) {
                     Product::query()->whereKey($item->product_id)->whereNotNull('stock')->increment('stock', $item->qty);
                 }
+            }
+            // An unpaid order that never went through gives its code's use back.
+            if ($locked->status === 'awaiting_payment' && $locked->discount_code_id) {
+                DiscountCode::query()->whereKey($locked->discount_code_id)->where('used_count', '>', 0)->decrement('used_count');
             }
             $locked->update(['status' => 'cancelled', 'cancel_reason' => $reason, 'expires_at' => null]);
         });

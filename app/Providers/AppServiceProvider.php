@@ -73,6 +73,11 @@ class AppServiceProvider extends ServiceProvider
             $project = (string) $request->segment(3);
             return [Limit::perMinute(5)->by('site-shop-ip|'.$project.'|'.$request->ip()), Limit::perHour(300)->by('site-shop-total|'.$project)];
         });
+        // Few enough tries that nobody can guess a shop's discount codes.
+        RateLimiter::for('site-shop-quotes', function (Request $request) {
+            $project = (string) $request->segment(3);
+            return [Limit::perMinute(10)->by('site-shop-quote-ip|'.$project.'|'.$request->ip()), Limit::perHour(600)->by('site-shop-quote-total|'.$project)];
+        });
         RateLimiter::for('site-booking-writes', function (Request $request) {
             $project = (string) $request->segment(3);
             return [Limit::perMinute(5)->by('site-booking-ip|'.$project.'|'.$request->ip()), Limit::perHour(100)->by('site-booking-total|'.$project)];

@@ -8,6 +8,7 @@ Route::post('/site-forms/{project:uuid}/{section}', [\App\Http\Controllers\Api\S
 Route::prefix('/site-shop/{project:uuid}')->controller(\App\Http\Controllers\Api\SiteShopController::class)->group(function (): void {
     Route::get('/products', 'products')->middleware('throttle:site-booking-reads')->name('site-shop.products');
     Route::post('/orders', 'store')->middleware('throttle:site-shop-orders')->name('site-shop.orders.store');
+    Route::post('/quote', 'quote')->middleware('throttle:site-shop-quotes')->name('site-shop.quote');
     Route::get('/orders/{number}', 'show')->middleware('throttle:site-booking-reads')->name('site-shop.orders.show');
     Route::post('/orders/{number}/slip', 'slip')->middleware('throttle:site-shop-orders')->name('site-shop.orders.slip');
 });

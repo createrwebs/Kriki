@@ -40,6 +40,8 @@ final class SiteStripeTest extends TestCase
         $this->seed(InstallerSeeder::class);
         $this->markInstalled();
         Mail::fake();
+        // The return address must be a real web address on the site, so the app needs one (CI leaves APP_URL empty).
+        config(['app.url' => 'https://app.krikkit.test']);
         $this->owner = User::forceCreate(['name' => 'Shop', 'email' => 'owner@example.test', 'password' => Hash::make('secret-pass-123'), 'email_verified_at' => now()]);
         $this->project = LabProject::create(['user_id' => $this->owner->id, 'title' => 'ร้านถุงผ้า', 'project_type' => 'react', 'workspace_status' => 'ready']);
         $this->project->shopSettings()->create([

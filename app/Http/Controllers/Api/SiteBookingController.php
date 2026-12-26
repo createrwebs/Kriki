@@ -41,6 +41,7 @@ final class SiteBookingController extends Controller
                 'staff' => $this->calendar->staffFor($project, $service)->map(fn ($person) => ['id' => $person->id, 'name' => $person->name])->values(),
             ])->values(),
             'timezone' => $project->bookingSettingsOrDefault()->timezone,
+            'hours_text' => $this->calendar->hoursText($project),
             'first_date' => $first,
             'last_date' => $last,
             'open_weekdays' => $this->openWeekdays($project),

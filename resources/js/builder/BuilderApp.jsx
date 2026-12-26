@@ -181,7 +181,7 @@ function ContactEditor({ contact, onChange }) {
         />{" "}
         แสดงปุ่ม LINE และโทรลอยที่มุมจอ
       </label>
-      <small className="builder-hint">ใส่เฉพาะช่องที่มี ช่องที่เว้นว่างจะไม่แสดงบนเว็บ</small>
+      <small className="builder-hint">ใส่เฉพาะช่องที่มี ช่องที่เว้นว่างจะไม่แสดงบนเว็บ เว็บที่มีส่วนจองคิวจะแสดงเวลาเปิดจากหน้าตั้งค่าจองคิวแทนช่องเวลาเปิด</small>
     </fieldset>
   );
 }

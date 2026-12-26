@@ -298,6 +298,32 @@ function DepositPanel({ endpoint, held, onDone }) {
     )
 }
 
+/** One request for a page's booking details, shared by the booking section and the footer. */
+const bookingServiceLoads = new Map()
+export function loadBookingServices(endpoint) {
+    if (! bookingServiceLoads.has(endpoint)) {
+        const load = fetch(`${endpoint}/services`, { headers: { Accept: 'application/json' } })
+            .then(async (response) => ({ response, body: await response.json().catch(() => null) }))
+        load.catch(() => bookingServiceLoads.delete(endpoint))
+        bookingServiceLoads.set(endpoint, load)
+    }
+    return bookingServiceLoads.get(endpoint)
+}
+
+/** The footer's opening hours: the hours the booking calendar uses, or the typed hours until those arrive or when there are none. */
+function BookingHours({ endpoint, typed }) {
+    const [hours, setHours] = React.useState(null)
+    React.useEffect(() => {
+        let alive = true
+        loadBookingServices(endpoint)
+            .then(({ response, body }) => { if (alive && response.ok && typeof body?.hours_text === 'string') setHours(body.hours_text) })
+            .catch(() => {})
+        return () => { alive = false }
+    }, [endpoint])
+    const shown = hours || typed
+    return shown ? <li><span className="bp-contact-kind">เวลาเปิด</span> {shown}</li> : null
+}
+
 function LiveBooking({ endpoint }) {
     const holdKey = `krikkit-booking:${endpoint}`
     const [held, setHeld] = React.useState(() => readStore(holdKey, null))
@@ -314,9 +340,8 @@ function LiveBooking({ endpoint }) {
 
     React.useEffect(() => {
         let alive = true
-        fetch(`${endpoint}/services`, { headers: { Accept: 'application/json' } })
-            .then(async (response) => {
-                const body = await response.json().catch(() => null)
+        loadBookingServices(endpoint)
+            .then(({ response, body }) => {
                 if (! alive) return
                 if (! response.ok || ! Array.isArray(body?.services) || body.services.length === 0) {
                     setInfo({ status: response.status === 404 ? 'closed' : 'failed', services: [], first: null, last: null })
@@ -1630,6 +1655,8 @@ export function SitePage({
     const routes = blueprint.pages.map((p) => p.route)
     const contact = blueprint.shared.contact ?? {}
     const links = contactLinks(contact)
+    // A live site that takes bookings shows the hours its booking calendar uses, so the two never disagree.
+    const hoursEndpoint = ! editable && bookingEndpoint && blueprint.pages.some((p) => p.sections.some((s) => s.type === 'booking')) ? bookingEndpoint : null
     const contactItems = [
         ['phone', contact.phone, links.phone],
         ['line', contact.line?.startsWith('@') ? contact.line : 'แอดไลน์', links.line],
@@ -1735,7 +1762,7 @@ export function SitePage({
                 >
                     {blueprint.shared.footer}
                 </span>
-                {contactItems.length || contact.hours ? (
+                {contactItems.length || contact.hours || hoursEndpoint ? (
                     <ul className="bp-contact" aria-label="ช่องทางติดต่อ">
                         {contactItems.map(([key, label, href]) => (
                             <li key={key}>
@@ -1744,7 +1771,9 @@ export function SitePage({
                                 </a>
                             </li>
                         ))}
-                        {contact.hours ? <li><span className="bp-contact-kind">เวลาเปิด</span> {contact.hours}</li> : null}
+                        {hoursEndpoint
+                            ? <BookingHours endpoint={hoursEndpoint} typed={contact.hours} />
+                            : contact.hours ? <li><span className="bp-contact-kind">เวลาเปิด</span> {contact.hours}</li> : null}
                     </ul>
                 ) : null}
             </footer>

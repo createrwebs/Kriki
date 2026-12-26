@@ -105,6 +105,10 @@ Route::get('/projects/{project}/reports/{kind}.csv', \App\Http\Controllers\Studi
     ->middleware('auth')
     ->name('projects.reports.csv');
 
+Route::get('/projects/{project}/posts', \App\Livewire\Studio\Options\ProjectPostsComponent::class)
+    ->middleware('auth')
+    ->name('projects.posts');
+
 Route::get('/projects/{project}/shop', ProjectShopComponent::class)
     ->middleware('auth')
     ->name('projects.shop');

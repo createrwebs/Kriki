@@ -94,6 +94,11 @@ class LabProject extends Model
         return $this->hasMany(Product::class)->orderBy('sort')->orderBy('id');
     }
 
+    public function sitePosts(): HasMany
+    {
+        return $this->hasMany(SitePost::class);
+    }
+
     public function discountCodes(): HasMany
     {
         return $this->hasMany(DiscountCode::class)->orderBy('code');

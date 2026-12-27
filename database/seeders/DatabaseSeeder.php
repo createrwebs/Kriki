@@ -19,10 +19,16 @@ class DatabaseSeeder extends Seeder
             LanguageSeeder::class,
         ]);
 
-        $this->ensureOwner('admin@deep42.co', 'Admin', 'admin');
+        // An owner account is created only when its login is given in the
+        // environment; the web installer is the normal way to make one.
+        $email = (string) env('SEED_OWNER_EMAIL', '');
+        $password = (string) env('SEED_OWNER_PASSWORD', '');
+        if ($email !== '' && $password !== '') {
+            $this->ensureOwner($email, 'Admin', 'admin', $password);
+        }
     }
 
-    private function ensureOwner(string $email, string $name, string $username): User
+    private function ensureOwner(string $email, string $name, string $username, string $password): User
     {
         $role = AccessRole::query()->where('slug', 'owner')->firstOrFail();
         $user = User::query()->firstOrNew(['email' => $email]);
@@ -46,7 +52,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         if ($creating || blank($user->getRawOriginal('password'))) {
-            $user->password = '12345678';
+            $user->password = $password;
         }
 
         $user->save();

@@ -100,6 +100,10 @@ Route::get('/projects/{project}/shop', ProjectShopComponent::class)
     ->middleware('auth')
     ->name('projects.shop');
 
+Route::get('/projects/{project}/shop/slips/{payment}', \App\Http\Controllers\Studio\ShopSlipController::class)
+    ->middleware('auth')
+    ->name('projects.shop.slip');
+
 Route::get('/bookings/cancel/{token}', [\App\Http\Controllers\Booking\BookingCancelController::class, 'show'])
     ->middleware('throttle:30,1')
     ->name('bookings.cancel');

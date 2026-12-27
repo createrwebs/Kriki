@@ -301,6 +301,12 @@
 .bp-shop-sum { font-size: 12px; }
 .bp-shop-cart .bp-demo-action { border: 0; cursor: pointer; align-self: flex-start; }
 .bp-shop-cart .bp-demo-action:disabled { opacity: 0.6; cursor: default; }
+.bp-pay { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.bp-pay-qr { width: 200px; height: 200px; background: #fff; padding: 8px; border-radius: 8px; border: 1px solid #17251e18; }
+.bp-pay-steps { flex: 1 1 220px; display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+.bp-pay-slip { display: flex; flex-direction: column; gap: 8px; }
+.bp-pay-slip .bp-demo-action { border: 0; cursor: pointer; align-self: flex-start; margin-top: 0; }
+.bp-pay-slip .bp-demo-action:disabled { opacity: 0.5; cursor: default; }
 .bp-shop-checkout { position: relative; display: flex; flex-direction: column; gap: 4px; }
 .bp-news-badge {
   display: inline-block;

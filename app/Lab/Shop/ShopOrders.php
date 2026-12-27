@@ -2,9 +2,16 @@
 
 namespace App\Lab\Shop;
 
+use App\Mail\OrderPaidMail;
+use App\Mail\OrderShippedMail;
+use App\Mail\PaymentSlipReceivedMail;
 use App\Models\LabProject;
 use App\Models\Order;
+use App\Models\OrderPayment;
 use App\Models\Product;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -109,11 +116,52 @@ final class ShopOrders
     public function markPaid(Order $order): void
     {
         $this->move($order, ['awaiting_payment'], fn (Order $o) => ['status' => 'paid', 'paid_at' => now(), 'expires_at' => null]);
+        $this->tellBuyer($order, new OrderPaidMail($order));
     }
 
     public function markShipped(Order $order, ?string $tracking): void
     {
         $this->move($order, ['paid'], fn (Order $o) => ['status' => 'shipped', 'shipped_at' => now(), 'tracking_number' => filled($tracking) ? trim((string) $tracking) : null]);
+        $this->tellBuyer($order, new OrderShippedMail($order));
+    }
+
+    /**
+     * Keeps a buyer's transfer slip for the owner to check. One slip at a time.
+     *
+     * @throws OrderStateError when the order is not waiting for payment or a slip is already waiting
+     */
+    public function submitSlip(Order $order, UploadedFile $slip): OrderPayment
+    {
+        $path = $slip->store('shop-slips/'.$order->project->uuid, 'local');
+        try {
+            $payment = DB::transaction(function () use ($order, $path): OrderPayment {
+                $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+                if ($locked->status !== 'awaiting_payment') throw new OrderStateError('This order is not waiting for payment.');
+                if ($locked->payments()->where('status', 'pending_review')->exists()) throw new OrderStateError('A slip is already waiting for review.');
+
+                return $locked->payments()->create(['method' => 'promptpay_slip', 'amount_satang' => $locked->total_satang, 'status' => 'pending_review', 'slip_path' => $path]);
+            });
+        } catch (\Throwable $error) {
+            \Illuminate\Support\Facades\Storage::disk('local')->delete($path);
+            throw $error;
+        }
+
+        $owner = $order->project->user;
+        if (filled($owner?->email)) Mail::to($owner)->queue(new PaymentSlipReceivedMail($order));
+        $order->unsetRelation('payments');
+
+        return $payment;
+    }
+
+    public function acceptSlip(OrderPayment $payment, User $reviewer): void
+    {
+        $this->review($payment, $reviewer, 'accepted');
+        $this->markPaid($payment->order);
+    }
+
+    public function rejectSlip(OrderPayment $payment, User $reviewer): void
+    {
+        $this->review($payment, $reviewer, 'rejected');
     }
 
     /** Cancels an order that has not been shipped and gives its stock back. */
@@ -136,7 +184,9 @@ final class ShopOrders
     public function expireDue(): int
     {
         $count = 0;
-        Order::query()->where('status', 'awaiting_payment')->where('expires_at', '<=', now())->orderBy('id')
+        Order::query()->where('status', 'awaiting_payment')->where('expires_at', '<=', now())
+            ->whereDoesntHave('payments', fn ($query) => $query->where('status', 'pending_review'))
+            ->orderBy('id')
             ->each(function (Order $order) use (&$count): void {
                 try {
                     $this->cancel($order, 'expired');
@@ -147,6 +197,22 @@ final class ShopOrders
             });
 
         return $count;
+    }
+
+    private function review(OrderPayment $payment, User $reviewer, string $status): void
+    {
+        DB::transaction(function () use ($payment, $reviewer, $status): void {
+            $locked = OrderPayment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== 'pending_review') throw new OrderStateError('This slip has already been checked.');
+            $locked->update(['status' => $status, 'reviewed_at' => now(), 'reviewed_by' => $reviewer->id]);
+        });
+        $payment->refresh();
+    }
+
+    private function tellBuyer(Order $order, \Illuminate\Mail\Mailable $mail): void
+    {
+        $email = $order->customer['email'] ?? null;
+        if (filled($email)) Mail::to($email)->queue($mail);
     }
 
     private function move(Order $order, array $from, \Closure $changes): void

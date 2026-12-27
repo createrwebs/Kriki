@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Lab\Modules\PromptPayQr;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -33,8 +34,18 @@ class Order extends Model
         return $this->hasMany(OrderItem::class)->orderBy('id');
     }
 
-    /** What the site's buyer may see about their order. */
-    public function publicView(): array
+    public function payments(): HasMany
+    {
+        return $this->hasMany(OrderPayment::class)->orderBy('id');
+    }
+
+    public function latestPayment(): ?OrderPayment
+    {
+        return $this->payments->last();
+    }
+
+    /** What the site's buyer may see about their order, with how to pay when the shop takes PromptPay. */
+    public function publicView(?ShopSetting $settings = null): array
     {
         return [
             'number' => $this->number,
@@ -47,6 +58,16 @@ class Order extends Model
             'items' => $this->items->map(fn (OrderItem $item) => [
                 'name' => $item->name, 'choice' => $item->choice, 'qty' => $item->qty, 'unit_price' => $item->unit_price_satang / 100,
             ])->all(),
+            'payment' => $settings?->acceptsPromptPay() ? [
+                'method' => 'promptpay',
+                'amount' => $this->total_satang / 100,
+                'account_name' => $settings->promptpay_name,
+                'account' => PromptPayQr::maskRecipient($settings->promptpay_type, $settings->promptpay_id),
+                'qr' => $this->status === 'awaiting_payment' && $this->total_satang >= 100
+                    ? 'data:image/svg+xml;base64,'.base64_encode(PromptPayQr::svg(PromptPayQr::payload($settings->promptpay_type, $settings->promptpay_id, $this->total_satang)))
+                    : null,
+                'slip' => $this->latestPayment()?->status,
+            ] : null,
         ];
     }
 }

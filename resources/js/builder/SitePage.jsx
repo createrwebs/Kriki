@@ -430,6 +430,76 @@ function ProductsPreview() {
     )
 }
 
+const ORDER_STATUS = {
+    awaiting_payment: 'รอชำระเงิน',
+    paid: 'ร้านได้รับเงินแล้ว กำลังเตรียมจัดส่ง',
+    shipped: 'จัดส่งแล้ว',
+    cancelled: 'คำสั่งซื้อนี้ถูกยกเลิก',
+}
+
+/** The buyer's order after checkout: what to pay, the PromptPay QR, and where to send the slip. */
+function OrderPanel({ endpoint, order, token, onChange, onClose }) {
+    const [file, setFile] = React.useState(null)
+    const [state, setState] = React.useState({ status: 'idle', message: '' })
+    const payment = order.payment
+    const sending = state.status === 'sending'
+
+    const sendSlip = async (event) => {
+        event.preventDefault()
+        if (! file || sending) return
+        setState({ status: 'sending', message: '' })
+        const data = new FormData()
+        data.append('slip', file)
+        try {
+            const response = await fetch(`${endpoint}/orders/${encodeURIComponent(order.number)}/slip?token=${encodeURIComponent(token)}`, {
+                method: 'POST', headers: { Accept: 'application/json' }, body: data,
+            })
+            const body = await response.json().catch(() => null)
+            if (response.ok && body?.order) {
+                setFile(null)
+                setState({ status: 'sent', message: 'ส่งสลิปแล้ว ร้านจะตรวจและยืนยันกับคุณ' })
+                onChange(body.order)
+                return
+            }
+            setState({ status: 'error', message: response.status === 413 ? 'รูปสลิปใหญ่เกินไป' : response.status === 429 ? SHOP_MESSAGES.tooMany : firstErrorMessage(body) })
+        } catch {
+            setState({ status: 'error', message: FORM_MESSAGES.failed })
+        }
+    }
+
+    return (
+        <div className="bp-shop-cart" role="status">
+            <strong>คำสั่งซื้อเลขที่ {order.number} · {ORDER_STATUS[order.status] || order.status}</strong>
+            <p>ยอดรวม {bahtLabel(order.total)}{order.tracking_number ? ` · เลขพัสดุ ${order.tracking_number}` : ''}</p>
+            {order.status === 'awaiting_payment' && payment?.method === 'promptpay' ? (
+                <div className="bp-pay">
+                    {payment.qr ? <img className="bp-pay-qr" src={payment.qr} alt={`QR พร้อมเพย์ ยอด ${bahtLabel(payment.amount)}`} width="200" height="200" /> : null}
+                    <div className="bp-pay-steps">
+                        <p>สแกน QR ด้วยแอปธนาคาร แล้วโอน <strong>{bahtLabel(payment.amount)}</strong></p>
+                        {payment.account_name ? <p>ชื่อบัญชี {payment.account_name} ({payment.account})</p> : <p>พร้อมเพย์ {payment.account}</p>}
+                        {payment.slip === 'pending_review' ? (
+                            <p className="bp-form-status bp-form-sent">ร้านกำลังตรวจสลิปของคุณ</p>
+                        ) : (
+                            <form onSubmit={sendSlip} className="bp-pay-slip">
+                                {payment.slip === 'rejected' ? <p className="bp-form-status bp-form-error">ร้านไม่รับสลิปล่าสุด กรุณาตรวจยอดแล้วส่งสลิปใหม่</p> : null}
+                                <label className="bp-form-field">
+                                    <span className="bp-form-label">แนบสลิปการโอน</span>
+                                    <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => setFile(e.target.files?.[0] || null)} disabled={sending || undefined} />
+                                </label>
+                                <button type="submit" className="bp-demo-action" disabled={! file || sending || undefined}>{sending ? 'กำลังส่ง...' : 'ส่งสลิป'}</button>
+                            </form>
+                        )}
+                    </div>
+                </div>
+            ) : order.status === 'awaiting_payment' ? (
+                <p>ร้านจะติดต่อเรื่องการชำระเงินและการจัดส่ง</p>
+            ) : null}
+            {state.message ? <p className={`bp-form-status bp-form-${state.status}`} role={state.status === 'error' ? 'alert' : 'status'}>{state.message}</p> : null}
+            {order.status !== 'awaiting_payment' ? <button type="button" className="bp-booking-chip" onClick={onClose}>ซ่อน</button> : null}
+        </div>
+    )
+}
+
 /** Products on sale, a cart kept in the browser, and checkout. Products come from the site owner's shop desk. */
 function LiveShop({ endpoint }) {
     const cartKey = `krikkit-cart:${endpoint}`
@@ -442,6 +512,19 @@ function LiveShop({ endpoint }) {
     const [state, setState] = React.useState({ status: 'idle', message: '' })
     const [placed, setPlaced] = React.useState(null)
     const sending = state.status === 'sending'
+    const lastKey = `${cartKey}:last-order`
+
+    React.useEffect(() => {
+        const last = readStore(lastKey, null)
+        if (! last?.number || ! last?.token) return
+        fetch(`${endpoint}/orders/${encodeURIComponent(last.number)}?token=${encodeURIComponent(last.token)}`, { headers: { Accept: 'application/json' } })
+            .then((response) => (response.ok ? response.json() : null))
+            .then((body) => {
+                if (body?.order && body.order.status !== 'cancelled') setPlaced({ order: body.order, token: last.token })
+                else window.localStorage.removeItem(lastKey)
+            })
+            .catch(() => {})
+    }, [endpoint, lastKey])
 
     const load = React.useCallback(async () => {
         try {
@@ -481,7 +564,6 @@ function LiveShop({ endpoint }) {
             setState({ status: 'error', message: `${product.name} เหลือ ${product.stock_left} ชิ้น` })
             return
         }
-        setPlaced(null)
         setState({ status: 'idle', message: '' })
         setCart((current) => {
             const found = current.find((l) => l.product === product.id && (l.choice || null) === (choice || null))
@@ -516,8 +598,8 @@ function LiveShop({ endpoint }) {
             const body = await response.json().catch(() => null)
             if (response.ok && body?.order) {
                 window.localStorage.removeItem(keyName)
-                writeStore(`${cartKey}:last-order`, { number: body.order.number, token: body.token })
-                setPlaced(body.order)
+                writeStore(lastKey, { number: body.order.number, token: body.token })
+                setPlaced({ order: body.order, token: body.token })
                 setCart([])
                 setCheckout(false)
                 setForm({ name: '', phone: '', email: '', address: '', note: '' })
@@ -573,10 +655,13 @@ function LiveShop({ endpoint }) {
             </div>
 
             {placed ? (
-                <div className="bp-shop-cart" role="status">
-                    <strong>สั่งซื้อเรียบร้อยแล้ว เลขที่ {placed.number}</strong>
-                    <p>ยอดรวม {bahtLabel(placed.total)} ร้านจะติดต่อเรื่องการชำระเงินและการจัดส่ง</p>
-                </div>
+                <OrderPanel
+                    endpoint={endpoint}
+                    order={placed.order}
+                    token={placed.token}
+                    onChange={(order) => setPlaced((current) => ({ ...current, order }))}
+                    onClose={() => { window.localStorage.removeItem(lastKey); setPlaced(null) }}
+                />
             ) : null}
 
             {lines.length ? (

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Lab\Shop\OrderStateError;
 use App\Lab\Shop\OutOfStock;
 use App\Lab\Shop\ShopClosed;
 use App\Lab\Shop\ShopOrders;
@@ -90,7 +91,7 @@ final class SiteShopController extends Controller
             if (filled($project->user?->email)) Mail::to($project->user)->queue(new OrderReceivedMail($order));
         }
 
-        return response()->json(['ok' => true, 'order' => $order->load('items')->publicView(), 'token' => $token], $isNew ? 201 : 200);
+        return response()->json(['ok' => true, 'order' => $order->load('items', 'payments')->publicView($project->shopSettingsOrDefault()), 'token' => $token], $isNew ? 201 : 200);
     }
 
     public function show(Request $request, LabProject $project, string $number): JsonResponse
@@ -98,6 +99,26 @@ final class SiteShopController extends Controller
         $order = $this->orders->findForBuyer($project, $number, (string) $request->query('token', ''));
         abort_if($order === null, 404, 'ไม่พบคำสั่งซื้อนี้');
 
-        return response()->json(['order' => $order->load('items')->publicView()]);
+        return response()->json(['order' => $order->load('items', 'payments')->publicView($project->shopSettingsOrDefault())]);
+    }
+
+    public function slip(Request $request, LabProject $project, string $number): JsonResponse
+    {
+        $order = $this->orders->findForBuyer($project, $number, (string) $request->query('token', ''));
+        abort_if($order === null, 404, 'ไม่พบคำสั่งซื้อนี้');
+        $request->validate(['slip' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120']], [
+            'slip.required' => 'กรุณาเลือกรูปสลิป',
+            'slip.image' => 'สลิปต้องเป็นรูปภาพ',
+            'slip.mimes' => 'สลิปต้องเป็นรูป JPG, PNG หรือ WebP',
+            'slip.max' => 'รูปสลิปต้องไม่เกิน 5 MB',
+        ]);
+
+        try {
+            $this->orders->submitSlip($order, $request->file('slip'));
+        } catch (OrderStateError $error) {
+            return response()->json(['message' => $order->status === 'awaiting_payment' ? 'ร้านกำลังตรวจสลิปที่ส่งมาแล้ว' : 'คำสั่งซื้อนี้ไม่ต้องชำระเงินแล้ว'], 409);
+        }
+
+        return response()->json(['ok' => true, 'order' => $order->fresh()->load('items', 'payments')->publicView($project->shopSettingsOrDefault())], 201);
     }
 }

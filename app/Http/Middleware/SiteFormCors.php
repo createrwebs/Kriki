@@ -14,6 +14,9 @@ final class SiteFormCors
 {
     public const MAX_BYTES = 20 * 1024;
 
+    /** A transfer slip is a picture, so its upload may be larger. */
+    public const MAX_SLIP_BYTES = 6 * 1024 * 1024;
+
     public function handle(Request $request, Closure $next): Response
     {
         if (! $request->is('api/site-forms/*', 'api/site-bookings/*', 'api/site-shop/*')) return $next($request);
@@ -27,7 +30,7 @@ final class SiteFormCors
 
         try {
             $response = match (true) {
-                strlen($request->getContent()) > self::MAX_BYTES => response()->json(['message' => 'The form is too large.'], 413),
+                $this->bodySize($request) > ($request->is('api/site-shop/*/orders/*/slip') ? self::MAX_SLIP_BYTES : self::MAX_BYTES) => response()->json(['message' => 'The form is too large.'], 413),
                 $request->isMethod('OPTIONS') => response('', 204),
                 default => $next($request),
             };
@@ -43,6 +46,14 @@ final class SiteFormCors
         $response->headers->remove('Access-Control-Allow-Credentials');
 
         return $response;
+    }
+
+    private function bodySize(Request $request): int
+    {
+        $declared = (int) $request->server('CONTENT_LENGTH', 0);
+        $files = array_sum(array_map(fn ($file) => $file instanceof \Illuminate\Http\UploadedFile ? (int) $file->getSize() : 0, \Illuminate\Support\Arr::flatten($request->allFiles())));
+
+        return max($declared, strlen($request->getContent()) + $files);
     }
 
     private function allowsOrigin(string $origin, LabProject $project): bool

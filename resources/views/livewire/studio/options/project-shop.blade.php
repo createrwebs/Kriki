@@ -77,6 +77,17 @@
                                 </div>
                             </header>
                             @error('order.'.$order->id) <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror
+                            @php $payment = $order->payments->last(); @endphp
+                            @if ($payment && $payment->status === 'pending_review')
+                                <div class="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-krikkit-fg/30 bg-krikkit-surface p-3 text-sm text-krikkit-fg">
+                                    <span>{{ __('studio.Check slip') }}: {{ __('studio.the buyer sent a transfer slip for :amount. Check the money is in your account first.', ['amount' => $baht($payment->amount_satang)]) }}</span>
+                                    <a href="{{ route('projects.shop.slip', [$project, $payment]) }}" target="_blank" rel="noopener" class="underline">{{ __('studio.Open slip') }}</a>
+                                    <button type="button" wire:click="acceptSlip({{ $payment->id }})" class="{{ $small }}">{{ __('studio.Money received') }}</button>
+                                    <button type="button" wire:click="rejectSlip({{ $payment->id }})" wire:confirm="{{ __('studio.Turn down this slip? The buyer can send another one.') }}" class="{{ $danger }}">{{ __('studio.Turn down') }}</button>
+                                </div>
+                            @elseif ($payment && $payment->status === 'rejected' && $order->status === 'awaiting_payment')
+                                <p class="mt-2 text-[12px] text-krikkit-muted">{{ __('studio.You turned down the last slip. Waiting for a new one.') }}</p>
+                            @endif
                             <div class="mt-3 grid gap-3 sm:grid-cols-2">
                                 <ul class="text-sm text-krikkit-fg">
                                     @foreach ($order->items as $item)
@@ -184,6 +195,22 @@
                     <div class="flex items-end">
                         <krikkit:switch wire:model="settingsForm.accept_orders" :label="__('studio.Take new orders')" />
                     </div>
+                    <h3 class="mt-2 text-sm font-semibold text-krikkit-fg sm:col-span-2">{{ __('studio.PromptPay') }}</h3>
+                    <p class="-mt-2 text-[13px] text-krikkit-muted sm:col-span-2">{{ __('studio.Buyers see a QR code for the order total and send you their transfer slip. Money goes straight to your account.') }}</p>
+                    <krikkit:field :label="__('studio.PromptPay number type')">
+                        <select wire:model="settingsForm.promptpay_type" class="h-10 w-full rounded-xl border border-krikkit-line bg-krikkit-surface px-3 text-sm text-krikkit-fg">
+                            <option value="phone">{{ __('studio.Phone number') }}</option>
+                            <option value="national_id">{{ __('studio.ID card or tax number') }}</option>
+                            <option value="ewallet">{{ __('studio.E-wallet') }}</option>
+                        </select>
+                    </krikkit:field>
+                    <krikkit:field :label="__('studio.PromptPay number (empty to switch off)')">
+                        <krikkit:input wire:model="settingsForm.promptpay_id" inputmode="numeric" :invalid="$errors->has('settingsForm.promptpay_id')" />
+                        @error('settingsForm.promptpay_id') <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror
+                    </krikkit:field>
+                    <krikkit:field :label="__('studio.Account name buyers see')" class="sm:col-span-2">
+                        <krikkit:input wire:model="settingsForm.promptpay_name" maxlength="120" />
+                    </krikkit:field>
                     <div class="flex items-center gap-3 sm:col-span-2">
                         <krikkit:button type="submit" size="sm">{{ __('studio.Save') }}</krikkit:button>
                         <span x-data="{ shown: false }" x-on:shop-settings-saved.window="shown = true; setTimeout(() => shown = false, 2500)" x-show="shown" x-cloak class="text-[13px] text-krikkit-muted">{{ __('studio.Saved') }}</span>

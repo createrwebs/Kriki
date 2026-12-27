@@ -196,6 +196,30 @@ final class SiteBookingsTest extends TestCase
         $this->getJson($this->url('/services'), ['Origin' => $this->appOrigin()])->assertNotFound()->assertJson(['message' => 'เว็บนี้ยังไม่เปิดรับจอง']);
     }
 
+    public function test_the_site_is_told_its_opening_hours_in_words(): void
+    {
+        $this->getJson($this->url('/services'), ['Origin' => $this->appOrigin()])
+            ->assertOk()->assertJsonPath('hours_text', 'จันทร์–ศุกร์ 09:00–12:00, 13:00–17:00');
+    }
+
+    public function test_opening_hours_in_words_group_days_that_share_hours(): void
+    {
+        $this->project->bookingHours()->delete();
+        foreach ([1, 2, 3] as $weekday) $this->project->bookingHours()->create(['weekday' => $weekday, 'opens_at' => '10:00', 'closes_at' => '19:00']);
+        $this->project->bookingHours()->create(['weekday' => 5, 'opens_at' => '10:00', 'closes_at' => '19:00']);
+        $this->project->bookingHours()->create(['weekday' => 6, 'opens_at' => '10:00', 'closes_at' => '14:00']);
+        $this->project->bookingHours()->create(['weekday' => 7, 'opens_at' => '10:00', 'closes_at' => '14:00']);
+
+        $this->assertSame('จันทร์–พุธ, ศุกร์ 10:00–19:00 · เสาร์–อาทิตย์ 10:00–14:00', app(BookingCalendar::class)->hoursText($this->project));
+    }
+
+    public function test_without_opening_hours_there_is_nothing_to_say(): void
+    {
+        $this->project->bookingHours()->delete();
+
+        $this->assertNull(app(BookingCalendar::class)->hoursText($this->project));
+    }
+
     public function test_an_unknown_origin_is_refused(): void
     {
         $this->getJson($this->url('/services'), ['Origin' => 'https://evil.example'])->assertForbidden();

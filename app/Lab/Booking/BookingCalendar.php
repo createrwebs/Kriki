@@ -346,4 +346,36 @@ final class BookingCalendar
 
         return $times;
     }
+
+    private const DAY_NAMES = [1 => 'จันทร์', 2 => 'อังคาร', 3 => 'พุธ', 4 => 'พฤหัสบดี', 5 => 'ศุกร์', 6 => 'เสาร์', 7 => 'อาทิตย์'];
+
+    /**
+     * The site's opening hours in words, so the footer says the same hours that bookings use,
+     * e.g. "จันทร์–ศุกร์ 09:00–17:00 · เสาร์ 10:00–14:00". Null when no hours are set.
+     */
+    public function hoursText(LabProject $project): ?string
+    {
+        $byDay = $project->bookingHours()->orderBy('weekday')->orderBy('opens_at')->get()
+            ->groupBy('weekday')
+            ->map(fn ($periods) => $periods->map(fn ($p) => $p->opensAt().'–'.$p->closesAt())->implode(', '));
+        if ($byDay->isEmpty()) return null;
+
+        $groups = [];
+        foreach (range(1, 7) as $day) {
+            if (! isset($byDay[$day])) continue;
+            $groups[$byDay[$day]][] = $day;
+        }
+        $parts = [];
+        foreach ($groups as $times => $days) {
+            $runs = [];
+            foreach ($days as $day) {
+                $last = array_key_last($runs);
+                if ($last !== null && end($runs[$last]) === $day - 1) $runs[$last][] = $day; else $runs[] = [$day];
+            }
+            $names = array_map(fn ($run) => count($run) === 1 ? self::DAY_NAMES[$run[0]] : self::DAY_NAMES[$run[0]].'–'.self::DAY_NAMES[end($run)], $runs);
+            $parts[] = implode(', ', $names).' '.$times;
+        }
+
+        return implode(' · ', $parts);
+    }
 }

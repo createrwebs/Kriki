@@ -88,6 +88,10 @@
                     <krikkit:icon name="arrow-top-right-on-square" class="size-3.5 shrink-0" />
                     <span>{{ __('studio.Open') }}</span>
                 </a>
+                <a href="{{ route('projects.inbox', $project) }}" role="menuitem" class="{{ $menuItem }}">
+                    <krikkit:icon name="inbox" class="size-3.5 shrink-0" />
+                    <span>{{ __('studio.Form inbox') }}</span>
+                </a>
                 <button type="button" role="menuitem" class="{{ $menuItem }}" wire:click="askRename('{{ $project->uuid }}')" @click="close()">
                     <krikkit:icon name="pencil" class="size-3.5 shrink-0" />
                     <span>{{ __('studio.Rename') }}</span>

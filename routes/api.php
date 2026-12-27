@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\LabPublicFormController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/lab-forms/{form}', [LabPublicFormController::class, 'show'])->middleware('throttle:120,1');
+Route::post('/site-forms/{project:uuid}/{section}', [\App\Http\Controllers\Api\SiteFormEntryController::class, 'store'])->whereUuid('section')->middleware('throttle:site-form-submissions')->name('site-forms.store');
 Route::post('/lab-forms/{form}/submissions', [LabPublicFormController::class, 'store'])->middleware('throttle:lab-form-submissions');
 Route::post('/lab-widgets/{module}/contact', [\App\Http\Controllers\Api\LabPublicModuleController::class, 'contact'])->middleware('throttle:lab-widget-submissions');
 Route::get('/lab-widgets/{module}/news', [\App\Http\Controllers\Api\LabPublicModuleController::class, 'news'])->middleware('throttle:120,1');

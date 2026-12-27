@@ -4,10 +4,13 @@ namespace App\Lab\Builder;
 
 final class BlueprintSource
 {
-    public const RENDERER_VERSION = 1;
+    public const RENDERER_VERSION = 2;
 
-    /** Generate only code-owned React source; customer text is data, never executable source. */
-    public function compile(array $blueprint, string $draftUuid, int $revision): array
+    /**
+     * Generate only code-owned React source; customer text is data, never executable source.
+     * $formsEndpoint is where the site's forms send visitors' answers (null when there is no project yet).
+     */
+    public function compile(array $blueprint, string $draftUuid, int $revision, ?string $formsEndpoint = null): array
     {
         $blueprint = (new BlueprintSchema)->validate($blueprint);
         $hash = hash('sha256', $this->json($blueprint, false));
@@ -33,6 +36,7 @@ final class BlueprintSource
             'src/krikkit-site/catalog.json' => $this->json($catalog),
             'src/krikkit-site/integration-plan.json' => $this->json($integrationPlan),
             'src/krikkit-site/source-manifest.json' => $this->json($manifest),
+            'src/krikkit-site/endpoints.json' => $this->json(['forms' => $formsEndpoint]),
         ];
 
         if (preg_match_all('~/assets/builder-uploads/([a-f0-9\-]{36}\.(?:jpg|png|webp|gif|avif))~i', $files['src/krikkit-site/site.json'], $matches)) {

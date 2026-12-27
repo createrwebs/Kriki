@@ -68,4 +68,11 @@ return [
     'Connect' => 'เชื่อมต่อ',
     'Privacy' => 'ความเป็นส่วนตัว',
     'Terms' => 'ข้อกำหนด',
+    'Form inbox' => 'ข้อความจากเว็บ',
+    ':count unread' => 'ยังไม่อ่าน :count',
+    'No messages yet' => 'ยังไม่มีข้อความ',
+    'Messages people send through this website’s forms appear here.' => 'ข้อความที่ผู้เข้าชมส่งผ่านฟอร์มบนเว็บนี้จะแสดงที่นี่',
+    'New' => 'ใหม่',
+    'Mark as read' => 'อ่านแล้ว',
+    'Delete this message?' => 'ลบข้อความนี้ไหม?',
 ];

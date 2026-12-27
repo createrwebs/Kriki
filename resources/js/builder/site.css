@@ -225,6 +225,22 @@
   background: var(--bp-bg);
   color: var(--bp-text);
 }
+.bp-form-trap {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.bp-widget-form { position: relative; }
+.bp-widget-form .bp-demo-action { margin-top: 14px; border: 0; cursor: pointer; }
+.bp-widget-form .bp-demo-action:disabled { opacity: 0.6; cursor: default; }
+.bp-form-status {
+  margin-top: 12px;
+  font-size: 12px;
+}
+.bp-form-sent { color: #1b6b3a; }
+.bp-form-error { color: #a12a2a; }
 .bp-news-badge {
   display: inline-block;
   font-size: 9px;

@@ -68,4 +68,11 @@ return [
     'Connect' => 'Connect',
     'Privacy' => 'Privacy',
     'Terms' => 'Terms',
+    'Form inbox' => 'Form inbox',
+    ':count unread' => ':count unread',
+    'No messages yet' => 'No messages yet',
+    'Messages people send through this website’s forms appear here.' => 'Messages people send through this website’s forms appear here.',
+    'New' => 'New',
+    'Mark as read' => 'Mark as read',
+    'Delete this message?' => 'Delete this message?',
 ];

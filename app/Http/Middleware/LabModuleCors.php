@@ -2,7 +2,6 @@
 
 namespace App\Http\Middleware;
 
-use App\Lab\Publish\LabPublishConfig;
 use App\Models\LabModuleInstallation;
 use Closure;
 use Illuminate\Http\Request;
@@ -31,14 +30,6 @@ final class LabModuleCors
 
     public function allowsOrigin(string $origin, LabModuleInstallation $module): bool
     {
-        $config = app(LabPublishConfig::class);
-        $app = parse_url(config('app.url'));
-        $appOrigin = ($app['scheme'] ?? '').'://'.($app['host'] ?? '').(isset($app['port']) ? ':'.$app['port'] : '');
-        if (app()->environment('local') && $origin === $appOrigin) return true;
-        $publication = $module->project?->publication;
-        if (!$publication?->isLive()) return false;
-        if ($publication->kind === 'custom') return $publication->customHostVerified() && $origin === 'https://'.$publication->custom_host;
-        if (app()->environment('local') && $config->appHost() === 'localhost') return $origin === $config->subdomainUrl($publication->subdomain);
-        return $origin === 'https://'.$publication->subdomain.'.'.$config->parentDomain();
+        return app(\App\Lab\Publish\PublishedOrigin::class)->allows($origin, $module->project);
     }
 }

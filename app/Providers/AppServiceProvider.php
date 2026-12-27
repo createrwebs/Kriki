@@ -66,6 +66,10 @@ class AppServiceProvider extends ServiceProvider
                 Limit::perMinute(100)->by('form-total|'.$formId),
             ];
         });
+        RateLimiter::for('site-form-submissions', function (Request $request) {
+            $project = (string) $request->segment(3);
+            return [Limit::perMinute(5)->by('site-form-ip|'.$project.'|'.$request->ip()), Limit::perHour(200)->by('site-form-total|'.$project)];
+        });
         RateLimiter::for('lab-widget-submissions', function (Request $request) {
             return [Limit::perMinute(10)->by('widget-ip|'.$request->segment(3).'|'.$request->ip()), Limit::perMinute(100)->by('widget-total|'.$request->segment(3))];
         });

@@ -11,6 +11,7 @@ import { LabHeader } from './components/LabHeader'
 import { NewFileOverlay } from './components/NewFileOverlay'
 import { SaveTray, writeStoredAutoSave } from './components/SaveTray'
 import { PublishModal } from './components/PublishModal'
+import { HostingPanel } from './components/HostingPanel'
 import { UnsavedCloseModal } from './components/UnsavedCloseModal'
 import { CreditExhaustedNotice } from './components/CreditExhaustedNotice'
 import { LAB_CREDITS_EXHAUSTED } from './lib/labCredits'
@@ -67,6 +68,7 @@ export function LabApp({ initialProject = null, initialWorkspace = false } = {})
     const [githubDeskOpen, setGithubDeskOpen] = useState(false)
     const [githubDeskWait, setGithubDeskWait] = useState(false)
     const [githubNeedRemote, setGithubNeedRemote] = useState(false)
+    const [hostingOpen, setHostingOpen] = useState(false)
     const [datastoreOpen, setDatastoreOpen] = useState(() => {
         if (typeof window === 'undefined') return false
         return new URLSearchParams(window.location.search).get('datastore') === '1'
@@ -304,14 +306,26 @@ export function LabApp({ initialProject = null, initialWorkspace = false } = {})
     useEffect(() => {
         setFormProposal(null)
         const proposal = event => { if (event.detail?.projectUuid === projectUuid) setFormProposal(event.detail) }
-        const installed = event => {
-            if (event.detail?.projectUuid === projectUuid) vfs.applyVfsBatch(event.detail.files, { persist: false, asDraft: false })
+        const installed = async event => {
+            if (event.detail?.projectUuid !== projectUuid) return
+            if (!event.detail.expectedFiles) { vfs.applyVfsBatch(event.detail.files, { persist: false, asDraft: false }); return }
+            const { moduleBufferConflicts } = await import('./lib/moduleSource.js')
+            const before = { ...vfs.vfsContentsRef.current, ...vfs.draftBuffersRef.current }
+            const conflicts = await moduleBufferConflicts(before, event.detail.expectedFiles)
+            const latest = { ...vfs.vfsContentsRef.current, ...vfs.draftBuffersRef.current }
+            if (conflicts.length || Object.keys(event.detail.expectedFiles).some(path => latest[path] !== before[path])) {
+                window.dispatchEvent(new CustomEvent('krikkit-module-files-conflict', { detail: { projectUuid } }))
+                return
+            }
+            vfs.applyVfsBatch(event.detail.files, { persist: false, asDraft: false, clearDrafts: true })
         }
         window.addEventListener('krikkit-form-proposal', proposal)
         window.addEventListener('krikkit-form-files-installed', installed)
+        window.addEventListener('krikkit-module-files-installed', installed)
         return () => {
             window.removeEventListener('krikkit-form-proposal', proposal)
             window.removeEventListener('krikkit-form-files-installed', installed)
+            window.removeEventListener('krikkit-module-files-installed', installed)
         }
     }, [projectUuid, vfs.applyVfsBatch])
 
@@ -444,8 +458,16 @@ export function LabApp({ initialProject = null, initialWorkspace = false } = {})
     useEffect(() => {
         if (!projectUuid || !building) return undefined
 
+        const wantsModules = (
+            (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('panel') === 'modules')
+            || vfs.workspaceViewRef.current?.panel === 'modules'
+        )
         vfs.openConsoleFromChat({ focus: false })
-        vfs.openPreviewFromChat()
+        if (wantsModules) {
+            vfs.openModulesFromChat()
+        } else {
+            vfs.openPreviewFromChat()
+        }
 
         return () => {
             void import('./lib/labPreboot').then((m) => m.resetLabRuntimeWarm?.())
@@ -481,8 +503,16 @@ export function LabApp({ initialProject = null, initialWorkspace = false } = {})
 
             tryHealGuestStubs()
 
+            const wantsModules = (
+                (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('panel') === 'modules')
+                || vfs.workspaceViewRef.current?.panel === 'modules'
+            )
             vfs.openConsoleFromChat({ focus: false })
-            vfs.openPreviewFromChat()
+            if (wantsModules) {
+                vfs.openModulesFromChat()
+            } else {
+                vfs.openPreviewFromChat()
+            }
         })()
 
         return undefined
@@ -803,7 +833,7 @@ export function LabApp({ initialProject = null, initialWorkspace = false } = {})
     }, [inspectedElement])
 
     return (
-        <div className="flex h-dvh flex-col overflow-hidden bg-krikkit-canvas">
+        <div className="studio-lab flex h-dvh flex-col overflow-hidden bg-krikkit-canvas">
             {formProposal ? <Suspense fallback={null}><FormProposalCard key={`${formProposal.form_uuid}-${formProposal.base_version}`} proposal={formProposal} onClose={() => setFormProposal(null)} /></Suspense> : null}
             <LabHeader
                 building={building}
@@ -818,11 +848,14 @@ export function LabApp({ initialProject = null, initialWorkspace = false } = {})
                 openConsoleSignal={vfs.openConsoleSignal}
                 openPreviewSignal={vfs.openPreviewSignal}
                 openTablesSignal={vfs.openTablesSignal}
+                openModulesSignal={vfs.openModulesSignal}
+                onOpenModules={vfs.openModulesFromChat}
                 onPanelChange={vfs.handleWorkspaceView}
                 onRequestCloseTab={vfs.handleRequestCloseTab}
                 onWorkspaceCommand={onWorkspaceCommand}
                 onPublish={publish.enabled ? () => publish.setOpen(true) : null}
                 publishStatus={publish.status}
+                onHosting={projectUuid ? () => setHostingOpen(true) : null}
             />
 
             <main className="flex min-h-0 flex-1 flex-row overflow-hidden">
@@ -965,6 +998,12 @@ export function LabApp({ initialProject = null, initialWorkspace = false } = {})
                 onContinuePublish={publish.continuePublish}
                 onVerify={publish.verify}
                 onUnpublish={publish.unpublish}
+            />
+
+            <HostingPanel
+                open={hostingOpen}
+                projectUuid={projectUuid}
+                onClose={() => setHostingOpen(false)}
             />
 
             <UnsavedCloseModal

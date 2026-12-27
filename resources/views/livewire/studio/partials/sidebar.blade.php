@@ -15,7 +15,6 @@
     <div class="flex items-center gap-3 px-5 pb-5 pt-4">
         <a href="{{ route('home') }}" wire:navigate class="flex min-w-0 flex-1 items-center gap-3">
             <x-site.mark />
-            <span class="truncate text-base font-semibold tracking-tight text-krikkit-fg">{{ __('studio.Studio') }}</span>
         </a>
         <button
             type="button"
@@ -93,6 +92,33 @@
                 >
                     <krikkit:icon name="lab" class="size-[18px]" />
                     <span class="truncate">{{ __('messages.Lab') }}</span>
+                </a>
+            </li>
+            <li class="pt-2 mt-2 border-t border-krikkit-line/50">
+                <a
+                    href="/billing/clientarea.php?action=domains"
+                    class="flex items-center gap-3 rounded-md px-2.5 py-2.5 text-sm text-krikkit-muted transition hover:text-krikkit-fg"
+                >
+                    <krikkit:icon name="globe-alt" class="size-[18px]" />
+                    <span class="truncate">จัดการโดเมน (Domains)</span>
+                </a>
+            </li>
+            <li>
+                <a
+                    href="/billing/clientarea.php?action=services"
+                    class="flex items-center gap-3 rounded-md px-2.5 py-2.5 text-sm text-krikkit-muted transition hover:text-krikkit-fg"
+                >
+                    <krikkit:icon name="server" class="size-[18px]" />
+                    <span class="truncate">จัดการโฮสติ้ง & VPS</span>
+                </a>
+            </li>
+            <li>
+                <a
+                    href="/billing/cart.php?a=add&pid=8"
+                    class="flex items-center gap-3 rounded-md px-2.5 py-2.5 text-sm font-medium text-pink-400 transition hover:text-pink-300"
+                >
+                    <span class="inline-flex size-[18px] items-center justify-center text-sm leading-none">🦞</span>
+                    <span class="truncate">สร้าง OpenClaw AI Agent</span>
                 </a>
             </li>
         </ul>

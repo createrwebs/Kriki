@@ -9,14 +9,14 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Lets a Builder site's own pages (published site, Lab preview) send its forms and bookings to the platform. */
+/** Lets a Builder site's own pages (published site, Lab preview) send its forms, bookings and orders to the platform. */
 final class SiteFormCors
 {
     public const MAX_BYTES = 20 * 1024;
 
     public function handle(Request $request, Closure $next): Response
     {
-        if (! $request->is('api/site-forms/*', 'api/site-bookings/*')) return $next($request);
+        if (! $request->is('api/site-forms/*', 'api/site-bookings/*', 'api/site-shop/*')) return $next($request);
 
         $origin = $request->header('Origin');
         $project = LabProject::query()->where('uuid', (string) $request->segment(3))->first();
@@ -37,7 +37,7 @@ final class SiteFormCors
 
         $response->headers->set('Access-Control-Allow-Origin', $origin);
         $response->headers->set('Vary', 'Origin', false);
-        $response->headers->set('Access-Control-Allow-Methods', $request->is('api/site-bookings/*') ? 'GET, POST, OPTIONS' : 'POST, OPTIONS');
+        $response->headers->set('Access-Control-Allow-Methods', $request->is('api/site-bookings/*', 'api/site-shop/*') ? 'GET, POST, OPTIONS' : 'POST, OPTIONS');
         $response->headers->set('Access-Control-Allow-Headers', 'Content-Type, Accept');
         $response->headers->set('Cache-Control', 'no-store');
         $response->headers->remove('Access-Control-Allow-Credentials');

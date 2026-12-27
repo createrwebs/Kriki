@@ -276,6 +276,32 @@
 .bp-booking-more input { font: inherit; font-size: 11px; padding: 6px 8px; border-radius: 6px; border: 1px solid #17251e28; background: var(--bp-bg); color: var(--bp-text); }
 .bp-booking .bp-demo-action { margin-top: 14px; border: 0; cursor: pointer; }
 .bp-booking .bp-demo-action:disabled { opacity: 0.6; cursor: default; }
+.bp-shop { margin-top: 22px; display: flex; flex-direction: column; gap: 16px; }
+.bp-shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; }
+.bp-shop-card {
+  display: flex; flex-direction: column; gap: 6px; padding: 12px;
+  border-radius: var(--bp-radius); background: var(--bp-surface); color: var(--bp-text); border: 1px solid #17251e18;
+}
+.bp-shop-card h3 { font-size: 13px; }
+.bp-shop-card select { font: inherit; font-size: 11px; padding: 6px 8px; border-radius: 6px; border: 1px solid #17251e28; background: var(--bp-bg); color: var(--bp-text); }
+.bp-shop-card .bp-demo-action { margin-top: 6px; border: 0; cursor: pointer; text-align: center; }
+.bp-shop-card .bp-demo-action:disabled { opacity: 0.5; cursor: default; }
+.bp-shop-image { width: 100%; aspect-ratio: 1 / 1; border-radius: calc(var(--bp-radius) * 0.6); background-size: cover; background-position: center; background-color: var(--bp-bg); }
+.bp-shop-noimage { background-image: linear-gradient(135deg, var(--bp-bg), var(--bp-surface)); }
+.bp-shop-desc { font-size: 11px; opacity: 0.8; }
+.bp-shop-price { font-weight: 700; color: var(--bp-accent); }
+.bp-shop-cart {
+  padding: 16px; border-radius: var(--bp-radius); background: var(--bp-surface); color: var(--bp-text); border: 1px solid #17251e18;
+  display: flex; flex-direction: column; gap: 8px; position: relative;
+}
+.bp-shop-cart ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.bp-shop-cart li { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; font-size: 12px; }
+.bp-shop-qty { display: inline-flex; align-items: center; gap: 6px; }
+.bp-shop-qty button { font: inherit; width: 24px; height: 24px; border-radius: 6px; border: 1px solid #17251e28; background: var(--bp-bg); color: var(--bp-text); cursor: pointer; }
+.bp-shop-sum { font-size: 12px; }
+.bp-shop-cart .bp-demo-action { border: 0; cursor: pointer; align-self: flex-start; }
+.bp-shop-cart .bp-demo-action:disabled { opacity: 0.6; cursor: default; }
+.bp-shop-checkout { position: relative; display: flex; flex-direction: column; gap: 4px; }
 .bp-news-badge {
   display: inline-block;
   font-size: 9px;

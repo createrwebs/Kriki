@@ -1,0 +1,103 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Lab\Shop\OutOfStock;
+use App\Lab\Shop\ShopClosed;
+use App\Lab\Shop\ShopOrders;
+use App\Mail\OrderPlacedMail;
+use App\Mail\OrderReceivedMail;
+use App\Models\LabProject;
+use App\Models\Product;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
+
+/** What a Builder site's products section reads and sends: the products on sale, a new order, and the buyer's order. */
+final class SiteShopController extends Controller
+{
+    public function __construct(private readonly ShopOrders $orders) {}
+
+    public function products(LabProject $project): JsonResponse
+    {
+        $settings = $project->shopSettingsOrDefault();
+
+        return response()->json([
+            'products' => $project->products()->where('active', true)->get()->map(fn (Product $product) => [
+                'id' => $product->id,
+                'name' => $product->name,
+                'description' => $product->description,
+                'price' => $product->price_satang / 100,
+                'image' => $product->imageUrl(),
+                'stock_left' => $product->stock,
+                'options' => $product->options ?? [],
+            ])->values(),
+            'shipping' => [
+                'fee' => $settings->shipping_fee_satang / 100,
+                'free_over' => $settings->free_shipping_over_satang === null ? null : $settings->free_shipping_over_satang / 100,
+            ],
+            'accepting' => $settings->accept_orders,
+        ]);
+    }
+
+    public function store(Request $request, LabProject $project): JsonResponse
+    {
+        $input = $request->validate([
+            'idempotency_key' => ['required', 'uuid'],
+            'items' => ['required', 'array', 'min:1', 'max:20'],
+            'items.*.product' => ['required', 'integer'],
+            'items.*.qty' => ['required', 'integer', 'min:1', 'max:99'],
+            'items.*.choice' => ['nullable', 'string', 'max:160'],
+            'name' => ['required', 'string', 'max:120'],
+            'phone' => ['required', 'string', 'max:40', 'regex:/^[0-9+()\-.\s]{6,}$/'],
+            'email' => ['nullable', 'string', 'email', 'max:254'],
+            'address' => ['required', 'string', 'max:1000'],
+            'note' => ['nullable', 'string', 'max:2000'],
+            'website' => ['nullable', 'string', 'max:200'],
+        ], [
+            'items.required' => 'ตะกร้ายังว่างอยู่',
+            'items.min' => 'ตะกร้ายังว่างอยู่',
+            'items.*.qty.min' => 'จำนวนต้องอย่างน้อย 1 ชิ้น',
+            'name.required' => 'กรุณากรอกชื่อผู้รับ',
+            'phone.required' => 'กรุณากรอกเบอร์โทร',
+            'phone.regex' => 'กรุณากรอกเบอร์โทรให้ถูกต้อง',
+            'email.email' => 'กรุณากรอกอีเมลให้ถูกต้อง',
+            'address.required' => 'กรุณากรอกที่อยู่จัดส่ง',
+        ]);
+
+        // A filled hidden field means a bot: answer as if it worked, keep nothing.
+        if (filled($input['website'] ?? null)) return response()->json(['ok' => true], 201);
+
+        try {
+            [$order, $token, $isNew] = $this->orders->place(
+                $project,
+                $input['items'],
+                ['name' => trim($input['name']), 'phone' => trim($input['phone']), 'email' => $input['email'] ?? null],
+                trim($input['address']),
+                isset($input['note']) ? trim($input['note']) : null,
+                strtolower($input['idempotency_key']),
+                hash_hmac('sha256', (string) $request->ip(), (string) config('app.key')),
+            );
+        } catch (ShopClosed) {
+            return response()->json(['message' => 'ร้านปิดรับคำสั่งซื้อชั่วคราว'], 409);
+        } catch (OutOfStock $error) {
+            return response()->json(['message' => $error->getMessage()], 409);
+        }
+
+        if ($isNew) {
+            if (filled($order->customer['email'] ?? null)) Mail::to($order->customer['email'])->queue(new OrderPlacedMail($order));
+            if (filled($project->user?->email)) Mail::to($project->user)->queue(new OrderReceivedMail($order));
+        }
+
+        return response()->json(['ok' => true, 'order' => $order->load('items')->publicView(), 'token' => $token], $isNew ? 201 : 200);
+    }
+
+    public function show(Request $request, LabProject $project, string $number): JsonResponse
+    {
+        $order = $this->orders->findForBuyer($project, $number, (string) $request->query('token', ''));
+        abort_if($order === null, 404, 'ไม่พบคำสั่งซื้อนี้');
+
+        return response()->json(['order' => $order->load('items')->publicView()]);
+    }
+}

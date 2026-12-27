@@ -5,6 +5,11 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/lab-forms/{form}', [LabPublicFormController::class, 'show'])->middleware('throttle:120,1');
 Route::post('/site-forms/{project:uuid}/{section}', [\App\Http\Controllers\Api\SiteFormEntryController::class, 'store'])->whereUuid('section')->middleware('throttle:site-form-submissions')->name('site-forms.store');
+Route::prefix('/site-shop/{project:uuid}')->controller(\App\Http\Controllers\Api\SiteShopController::class)->group(function (): void {
+    Route::get('/products', 'products')->middleware('throttle:site-booking-reads')->name('site-shop.products');
+    Route::post('/orders', 'store')->middleware('throttle:site-shop-orders')->name('site-shop.orders.store');
+    Route::get('/orders/{number}', 'show')->middleware('throttle:site-booking-reads')->name('site-shop.orders.show');
+});
 Route::prefix('/site-bookings/{project:uuid}')->controller(\App\Http\Controllers\Api\SiteBookingController::class)->group(function (): void {
     Route::get('/services', 'services')->middleware('throttle:site-booking-reads')->name('site-bookings.services');
     Route::get('/slots', 'slots')->middleware('throttle:site-booking-reads')->name('site-bookings.slots');

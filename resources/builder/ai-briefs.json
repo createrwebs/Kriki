@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "note": "Briefs to run through the Builder AI before each release: php artisan builder:check-briefs owner@example.com",
+  "briefs": [
+    {"id": "dental-clinic", "kind": "business", "title": "คลินิกทันตกรรมยิ้มสวย", "prompt": "คลินิกทันตกรรมย่านบางนา ให้คนไข้จองคิวขูดหินปูนและจัดฟันออนไลน์ได้ มีหน้าบริการพร้อมราคาโดยประมาณ และแผนที่คลินิก", "expect": {"sections": ["booking", "map"], "avoid": ["products"], "pages_min": 2}},
+    {"id": "restaurant", "kind": "business", "title": "ร้านอาหารบ้านสวน", "prompt": "ร้านอาหารไทยบรรยากาศสวน มีเมนูแนะนำ รับจองโต๊ะล่วงหน้า และบอกที่ตั้งร้าน", "expect": {"sections": ["booking", "map"], "avoid": ["products"], "pages_min": 2}},
+    {"id": "tshirt-shop", "kind": "ecommerce", "title": "ร้านเสื้อยืดลายไทย", "prompt": "ร้านขายเสื้อยืดลายไทย มีไซซ์ S ถึง XL ขายออนไลน์ จัดส่งทั่วประเทศ อยากได้หน้าสินค้าและหน้าเกี่ยวกับร้าน", "expect": {"sections": ["products"], "avoid": ["booking"], "pages_min": 2}},
+    {"id": "construction", "kind": "business", "title": "บริษัท มั่นคงก่อสร้าง", "prompt": "บริษัทรับเหมาก่อสร้างและรีโนเวท มีหน้าผลงานพร้อมรูป และให้ลูกค้าขอใบเสนอราคาได้ เน้นสีน้ำเงิน", "expect": {"sections": ["form", "gallery"], "avoid": ["products", "booking"], "pages_min": 3}},
+    {"id": "beauty-salon", "kind": "business", "title": "ร้านทำผมสวยใส", "prompt": "ร้านทำผมและทำเล็บ ลูกค้าจองคิวช่างได้ อยากโชว์รีวิวจากลูกค้า สีชมพูพาสเทล", "expect": {"sections": ["booking", "testimonials"], "avoid": ["products"], "pages_min": 2}},
+    {"id": "cafe", "kind": "business", "title": "คาเฟ่ริมน้ำ", "prompt": "คาเฟ่เล็ก ๆ ริมแม่น้ำ มีเมนูกาแฟและขนม เวลาเปิดปิด และแผนที่ร้าน ไม่ต้องขายออนไลน์", "expect": {"sections": ["map"], "avoid": ["products", "booking"], "pages_min": 2}},
+    {"id": "coffee-beans", "kind": "ecommerce", "title": "เมล็ดกาแฟดอยช้าง", "prompt": "ขายเมล็ดกาแฟคั่วจากดอยช้างออนไลน์ มีหลายระดับการคั่ว อยากเล่าเรื่องไร่และตอบคำถามที่พบบ่อยเรื่องการจัดส่ง", "expect": {"sections": ["products", "faq"], "avoid": ["booking"], "pages_min": 2}},
+    {"id": "accounting", "kind": "business", "title": "สำนักงานบัญชีวิริยะ", "prompt": "สำนักงานรับทำบัญชีและยื่นภาษีสำหรับร้านค้าออนไลน์ มีคำถามที่พบบ่อย และฟอร์มให้ติดต่อสอบถาม", "expect": {"sections": ["faq", "form"], "avoid": ["products", "booking"], "pages_min": 2}},
+    {"id": "yoga", "kind": "business", "title": "โยคะบ้านสบาย", "prompt": "สตูดิโอโยคะ มีคลาสเช้าและเย็น ให้นักเรียนจองที่นั่งในคลาสออนไลน์ มีรีวิวจากนักเรียน", "expect": {"sections": ["booking", "testimonials"], "avoid": ["products"], "pages_min": 2}},
+    {"id": "photographer", "kind": "portfolio", "title": "ช่างภาพงานแต่ง", "prompt": "ช่างภาพงานแต่งงานและพรีเวดดิ้ง อยากโชว์ผลงานเป็นแกลเลอรี มีแพ็กเกจราคา และฟอร์มสอบถามวันว่าง", "expect": {"sections": ["gallery", "form"], "avoid": ["products"], "pages_min": 2}}
+  ]
+}

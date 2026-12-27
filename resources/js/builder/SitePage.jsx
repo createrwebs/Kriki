@@ -734,9 +734,10 @@ function Section({
     const { cleanHeading, widgetTag } = stripWidgetTag(heading)
     const isBooking = type === 'booking'
     const isProducts = type === 'products'
-    const isFormWidget = ! isBooking && ! isProducts && /\[widget:form\]|แบบฟอร์ม|ติดต่อเรา|ลงทะเบียน|จองคิว|แจ้งชำระเงิน/i.test(`${heading} ${body}`) && items.length > 0
-    const isNewsWidget = /\[widget:news\]|ข่าวสาร|บทความ|อัปเดต|โปรโมชั่น/i.test(`${heading} ${body}`) && items.length > 0
-    const isCartWidget = /\[widget:cart\]|ตะกร้าสินค้า|รายการสินค้า|ชำระเงิน|promptpay/i.test(`${heading} ${body}`) && items.length > 0
+    const isFormWidget = ! isBooking && ! isProducts && ! ['gallery', 'testimonials', 'faq', 'map'].includes(type) && /\[widget:form\]|แบบฟอร์ม|ติดต่อเรา|ลงทะเบียน|จองคิว|แจ้งชำระเงิน/i.test(`${heading} ${body}`) && items.length > 0
+    const isOwnType = ['gallery', 'testimonials', 'faq', 'map'].includes(type)
+    const isNewsWidget = ! isOwnType && /\[widget:news\]|ข่าวสาร|บทความ|อัปเดต|โปรโมชั่น/i.test(`${heading} ${body}`) && items.length > 0
+    const isCartWidget = ! isOwnType && /\[widget:cart\]|ตะกร้าสินค้า|รายการสินค้า|ชำระเงิน|promptpay/i.test(`${heading} ${body}`) && items.length > 0
     const editable = typeof onEdit === 'function'
     const isAiTarget = Boolean(
         editable &&
@@ -1039,6 +1040,92 @@ function Section({
                             <span className="bp-cart-btn">+ หยิบใส่ตะกร้า / ชำระเงิน</span>
                         </article>
                     ))}
+                </div>
+            ) : type === 'faq' && items.length ? (
+                <div className="bp-faq">
+                    {items.map((item) => editable ? (
+                        <div key={item.id} className="bp-faq-item">
+                            <h3
+                                className={editable ? 'bp-editable' : undefined}
+                                contentEditable={editable || undefined}
+                                suppressContentEditableWarning={editable || undefined}
+                                onBlur={editable ? (e) => commitItemTitle(item.id, e.currentTarget.textContent) : undefined}
+                            >
+                                {item.title}
+                            </h3>
+                            <p
+                                className={editable ? 'bp-editable' : undefined}
+                                contentEditable={editable || undefined}
+                                suppressContentEditableWarning={editable || undefined}
+                                onBlur={editable ? (e) => commitItemBody(item, e.currentTarget.textContent) : undefined}
+                            >
+                                {item.body}
+                            </p>
+                        </div>
+                    ) : (
+                        <details key={item.id} className="bp-faq-item">
+                            <summary>{item.title}</summary>
+                            {item.body ? <p>{item.body}</p> : null}
+                        </details>
+                    ))}
+                </div>
+            ) : type === 'testimonials' && items.length ? (
+                <div className="bp-items bp-quotes">
+                    {items.map((item) => (
+                        <figure key={item.id} className="bp-item bp-quote">
+                            <blockquote>
+                                <p
+                                className={editable ? 'bp-editable' : undefined}
+                                contentEditable={editable || undefined}
+                                suppressContentEditableWarning={editable || undefined}
+                                onBlur={editable ? (e) => commitItemBody(item, e.currentTarget.textContent) : undefined}
+                            >
+                                {item.body}
+                            </p>
+                            </blockquote>
+                            <figcaption>
+                                <span
+                                className={editable ? 'bp-editable' : undefined}
+                                contentEditable={editable || undefined}
+                                suppressContentEditableWarning={editable || undefined}
+                                onBlur={editable ? (e) => commitItemTitle(item.id, e.currentTarget.textContent) : undefined}
+                            >
+                                {item.title}
+                            </span>
+                            </figcaption>
+                        </figure>
+                    ))}
+                </div>
+            ) : type === 'gallery' && items.length ? (
+                <div className="bp-gallery">
+                    {items.map((item) => {
+                        const picture = extractTrustedImageUrl(item.body)
+                        return (
+                            <figure key={item.id} className="bp-gallery-item">
+                                {picture.imageUrl ? (
+                                    <div className="bp-gallery-image" role="img" aria-label={item.title} style={{ backgroundImage: `url("${picture.imageUrl.replace(/["\\]/g, '')}")` }} />
+                                ) : (
+                                    <div className="bp-gallery-image bp-shop-noimage" aria-hidden="true" />
+                                )}
+                                <figcaption>
+                                    <span
+                                className={editable ? 'bp-editable' : undefined}
+                                contentEditable={editable || undefined}
+                                suppressContentEditableWarning={editable || undefined}
+                                onBlur={editable ? (e) => commitItemTitle(item.id, e.currentTarget.textContent) : undefined}
+                            >
+                                {item.title}
+                            </span>
+                                </figcaption>
+                            </figure>
+                        )
+                    })}
+                </div>
+            ) : type === 'map' ? (
+                <div className="bp-map">
+                    {cleanText ? (
+                        <a className="bp-demo-action" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cleanText)}`} target="_blank" rel="noopener noreferrer">เปิดแผนที่</a>
+                    ) : null}
                 </div>
             ) : items.length ? (
                 <div className="bp-items">

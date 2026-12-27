@@ -308,6 +308,22 @@
 .bp-pay-slip .bp-demo-action { border: 0; cursor: pointer; align-self: flex-start; margin-top: 0; }
 .bp-pay-slip .bp-demo-action:disabled { opacity: 0.5; cursor: default; }
 .bp-shop-checkout { position: relative; display: flex; flex-direction: column; gap: 4px; }
+.bp-faq { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; }
+.bp-faq-item { padding: 12px 14px; border-radius: var(--bp-radius); background: var(--bp-surface); border: 1px solid #17251e18; }
+.bp-faq-item summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.bp-faq-item h3 { font-size: 13px; }
+.bp-faq-item p { margin-top: 8px; font-size: 12px; opacity: 0.85; }
+.bp-quotes .bp-quote { margin: 0; }
+.bp-quote blockquote { margin: 0; font-size: 13px; line-height: 1.6; }
+.bp-quote blockquote p::before { content: '“'; }
+.bp-quote blockquote p::after { content: '”'; }
+.bp-quote figcaption { margin-top: 10px; font-size: 11px; font-weight: 600; opacity: 0.8; }
+.bp-gallery { margin-top: 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.bp-gallery-item { margin: 0; }
+.bp-gallery-image { width: 100%; aspect-ratio: 4 / 3; border-radius: var(--bp-radius); background-size: cover; background-position: center; border: 1px solid #17251e18; }
+.bp-gallery-item figcaption { margin-top: 6px; font-size: 11px; }
+.bp-map { margin-top: 12px; }
+.bp-map .bp-demo-action { text-decoration: none; }
 .bp-news-badge {
   display: inline-block;
   font-size: 9px;

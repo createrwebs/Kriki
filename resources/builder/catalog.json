@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "kinds": [
-    {"id":"business","label":"เว็บไซต์ธุรกิจ","description":"แนะนำธุรกิจ บริการ และช่องทางติดต่อ","template_ids":["business-studio","booking-clinic"]},
+    {"id":"business","label":"เว็บไซต์ธุรกิจ","description":"แนะนำธุรกิจ บริการ และช่องทางติดต่อ","template_ids":["business-studio","booking-clinic","company-profile"]},
     {"id":"ecommerce","label":"ร้านค้าออนไลน์","description":"หน้าร้านพร้อมตะกร้าและรับคำสั่งซื้อจริงเมื่อเพิ่มสินค้าในหลังบ้าน","template_ids":["storefront-demo"]},
     {"id":"portfolio","label":"ผลงาน","description":"เล่าแนวคิดและรวบรวมผลงาน","template_ids":["portfolio-editorial"]},
     {"id":"blog","label":"บล็อก","description":"ออกแบบบทความตัวอย่าง ยังไม่มีระบบเผยแพร่ CMS","template_ids":["blog-journal"]},
@@ -30,7 +30,11 @@
     {"id":"cta","label":"ข้อความชวนไปต่อ","variants":["default"]},
     {"id":"cards","label":"การ์ดเนื้อหา","variants":["default"]},
     {"id":"booking","label":"จองคิว","variants":["default"]},
-    {"id":"products","label":"สินค้า","variants":["default"]}
+    {"id":"products","label":"สินค้า","variants":["default"]},
+    {"id":"gallery","label":"แกลเลอรี","variants":["default"]},
+    {"id":"testimonials","label":"รีวิวจากลูกค้า","variants":["default"]},
+    {"id":"faq","label":"คำถามที่พบบ่อย","variants":["default"]},
+    {"id":"map","label":"แผนที่และที่อยู่","variants":["default"]}
   ],
   "templates":[
     {
@@ -83,6 +87,15 @@
         {"title":"บริการ","route":"/services","sections":[{"type":"cards","variant":"default","heading":"บริการของเรา","body":"รายการตัวอย่าง ใส่ชื่อบริการ ระยะเวลา และราคาของคุณ","items":[{"title":"บริการที่ 1","body":"60 นาที · อธิบายสั้น ๆ ว่าได้อะไร"},{"title":"บริการที่ 2","body":"30 นาที · อธิบายสั้น ๆ ว่าได้อะไร"}]}]},
         {"title":"จองคิว","route":"/booking","sections":[{"type":"booking","variant":"default","heading":"เลือกเวลาที่สะดวก","body":"จองแล้วจะได้รับอีเมลยืนยันพร้อมลิงก์สำหรับยกเลิก","items":[]}]},
         {"title":"ติดต่อ","route":"/contact","sections":[{"type":"cta","variant":"default","heading":"สอบถามเพิ่มเติม [widget:form]","body":"ฝากคำถามไว้ แล้วเราจะติดต่อกลับ","items":[{"title":"ชื่อ","body":"[type:text] ชื่อของคุณ"},{"title":"เบอร์โทร","body":"[type:tel] 08x-xxx-xxxx"},{"title":"คำถาม","body":"[type:textarea] พิมพ์คำถามของคุณ"}]}]}
+      ]
+    },
+    {
+      "id":"company-profile","label":"บริษัทรับเหมาตัวอย่าง","description":"เว็บบริษัทตัวอย่าง ข้อความและรูปทั้งหมดเป็นตัวอย่าง มีบริการ รีวิว ผลงาน คำถามที่พบบ่อย ฟอร์มขอใบเสนอราคา และแผนที่","kinds":["business","other"],
+      "pages":[
+        {"title":"Home","route":"/","sections":[{"type":"hero","variant":"split","heading":"รับเหมาก่อสร้างและรีโนเวท งานเรียบร้อย ส่งตรงเวลา","body":"ข้อความตัวอย่าง เล่าว่าบริษัทของคุณทำงานแบบไหน ให้บริการพื้นที่ใด และทำไมลูกค้าไว้ใจ","items":[]},{"type":"feature-grid","variant":"default","heading":"บริการหลัก","body":"เปลี่ยนเป็นบริการจริงของบริษัทคุณ","items":[{"title":"สร้างบ้านและอาคาร","body":"ตั้งแต่ออกแบบจนส่งมอบ"},{"title":"รีโนเวทและต่อเติม","body":"ปรับพื้นที่เดิมให้ใช้งานได้ดีขึ้น"},{"title":"งานระบบ","body":"ไฟฟ้า ประปา และแอร์"}]},{"type":"testimonials","variant":"default","heading":"เสียงจากลูกค้า","body":"ตัวอย่างข้อความ ใส่รีวิวจริงจากลูกค้าที่ยินดีให้เผยแพร่","items":[{"title":"ลูกค้าตัวอย่าง","body":"ทีมงานสื่อสารชัดเจน งานเสร็จตามกำหนด"},{"title":"ลูกค้าตัวอย่าง","body":"ราคาตรงตามใบเสนอราคา ไม่มีบวกเพิ่ม"}]},{"type":"cta","variant":"default","heading":"ขอใบเสนอราคาฟรี","body":"เล่างานของคุณให้เราฟัง แล้วเราจะติดต่อกลับภายในหนึ่งวันทำการ","items":[]}]},
+        {"title":"ผลงาน","route":"/portfolio","sections":[{"type":"gallery","variant":"default","heading":"ผลงานที่ผ่านมา","body":"รูปตัวอย่าง เปลี่ยนเป็นรูปผลงานจริงของคุณ","items":[{"title":"บ้านเดี่ยว 2 ชั้น","body":"[Section Image: https://images.unsplash.com/photo-1568605114967-8130f3a36994?auto=format&fit=crop&w=900&q=70]"},{"title":"รีโนเวทห้องครัว","body":"[Section Image: https://images.unsplash.com/photo-1556911220-bff31c812dba?auto=format&fit=crop&w=900&q=70]"},{"title":"ออฟฟิศขนาดเล็ก","body":"[Section Image: https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=900&q=70]"}]}]},
+        {"title":"เกี่ยวกับเรา","route":"/about","sections":[{"type":"text","variant":"default","heading":"เกี่ยวกับบริษัท","body":"ข้อความตัวอย่าง เล่าประวัติ ประสบการณ์ ใบอนุญาต และทีมงานของบริษัท","items":[]},{"type":"faq","variant":"default","heading":"คำถามที่พบบ่อย","body":"","items":[{"title":"ประเมินราคาหน้างานมีค่าใช้จ่ายไหม","body":"ตัวอย่างคำตอบ ใส่เงื่อนไขจริงของบริษัทคุณ"},{"title":"รับประกันงานกี่ปี","body":"ตัวอย่างคำตอบ ใส่เงื่อนไขจริงของบริษัทคุณ"}]}]},
+        {"title":"ติดต่อ","route":"/contact","sections":[{"type":"cta","variant":"default","heading":"ขอใบเสนอราคา [widget:form]","body":"กรอกข้อมูลแล้วเราจะติดต่อกลับ","items":[{"title":"ชื่อ","body":"[type:text] ชื่อของคุณ"},{"title":"เบอร์โทร","body":"[type:tel] 08x-xxx-xxxx"},{"title":"ประเภทงาน","body":"[type:select] ตัวเลือก: สร้างใหม่, รีโนเวท, ต่อเติม, งานระบบ"},{"title":"รายละเอียดงาน","body":"[type:textarea] ขนาดพื้นที่ งบประมาณ และเวลาที่อยากเริ่ม"}]},{"type":"map","variant":"default","heading":"ที่ตั้งสำนักงาน","body":"ที่อยู่ตัวอย่าง ใส่ที่อยู่จริงของบริษัทคุณ","items":[]}]}
       ]
     }
   ]

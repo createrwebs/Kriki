@@ -37,3 +37,38 @@ Artisan::command('shop:expire-orders', function (\App\Lab\Shop\ShopOrders $order
 })->purpose('Cancel unpaid Builder shop orders whose hold time has passed and give their stock back');
 
 \Illuminate\Support\Facades\Schedule::command('shop:expire-orders')->everyFiveMinutes()->withoutOverlapping();
+
+Artisan::command('builder:check-briefs {email : The account whose AI credits the run uses} {--only= : Run one brief by id}', function (\App\Lab\Builder\BriefCheck $check): int {
+    $user = \App\Models\User::where('email', $this->argument('email'))->first();
+    if (! $user) {
+        $this->error('No account with that email.');
+
+        return 1;
+    }
+    \Illuminate\Support\Facades\Auth::login($user);
+    $briefs = collect($check->briefs())->when($this->option('only'), fn ($all) => $all->where('id', $this->option('only')));
+    $failed = 0;
+    $answers = [];
+    foreach ($briefs as $brief) {
+        $request = \Illuminate\Http\Request::create('/lab/builder/ai-plan', 'POST', ['kind' => $brief['kind'], 'title' => $brief['title'], 'prompt' => $brief['prompt']]);
+        $request->setUserResolver(fn () => $user);
+        $response = app()->call([app(\App\Http\Controllers\Lab\WebsiteBuilderAiController::class), 'plan'], ['request' => $request]);
+        $payload = $response->getData(true);
+        $problems = $response->getStatusCode() === 200 && is_array($payload['blueprint'] ?? null)
+            ? $check->problems($brief, $payload['blueprint'])
+            : ['the AI did not answer ('.$response->getStatusCode().': '.($payload['message'] ?? '').')'];
+        $answers[$brief['id']] = ['problems' => $problems, 'blueprint' => $payload['blueprint'] ?? null];
+        if ($problems === []) {
+            $this->line("PASS  {$brief['id']}");
+        } else {
+            $failed++;
+            $this->line("FAIL  {$brief['id']}: ".implode('; ', $problems));
+        }
+    }
+    $file = 'ai-brief-runs/'.now()->format('Ymd-His').'-'.\Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(4)).'.json';
+    \Illuminate\Support\Facades\Storage::disk('local')->put($file, json_encode($answers, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    $this->newLine();
+    $this->line(($briefs->count() - $failed).' of '.$briefs->count().' briefs passed. Answers saved to storage/app/private/'.$file);
+
+    return $failed === 0 ? 0 : 1;
+})->purpose('Run the Builder AI on a fixed set of briefs and check each answer (uses AI credits)');

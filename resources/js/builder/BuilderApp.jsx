@@ -1465,7 +1465,7 @@ export function BuilderApp({ bootstrap }) {
                           edit({
                             type: "add-widget",
                             pageId: page.id,
-                            sectionType: "feature-grid",
+                            sectionType: "faq",
                             variant: "default",
                             heading: "คำถามที่พบบ่อย (FAQ)",
                             body: "รวบรวมคำตอบสำหรับข้อสงสัยในการสั่งซื้อและการให้บริการ",

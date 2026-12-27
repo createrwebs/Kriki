@@ -61,21 +61,17 @@ foreach ([['scope'=>'invalid'],['scope'=>'page'],['scope'=>'page','page_id'=>$si
     formInvalid(fn()=>$invoke($bad),'Invalid/mismatched target rejected');
 }
 formCheck($calls()===$before, 'Invalid scope and targets fail before network');
+// A provider answer that cannot be used changes nothing and is not charged.
 $beforeCredits = $used();
 $missing = $invoke(['prompt'=>'fixture-missing-target','scope'=>'section','page_id'=>$blueprint['pages'][0]['id'],'section_id'=>$blueprint['pages'][0]['sections'][0]['id']]);
-formCheck($missing['source']==='smart-assistant' && $used()===$beforeCredits+1, 'Provider deleting target falls back and consumed usage is settled');
-formCheck(array_slice($missing['blueprint']['pages'][0]['sections'],1)===array_slice($blueprint['pages'][0]['sections'],1), 'Missing target fallback preserves siblings');
+formCheck(! isset($missing['blueprint']) && $used()===$beforeCredits, 'Provider deleting target is refused without a charge');
 $beforeCredits = $used();
 $invalid = $invoke(['prompt'=>'fixture-invalid-json']);
-formCheck($invalid['source']==='smart-assistant', 'Malformed provider content uses truthful local fallback');
-formCheck($used()===$beforeCredits+1, 'Already consumed invalid response usage still settled');
+formCheck(! isset($invalid['blueprint']) && str_contains($invalid['message'], 'AI'), 'Malformed provider content is reported, not replaced by keyword edits');
+formCheck($used()===$beforeCredits, 'Malformed provider content is not charged');
 $beforeCredits = $used();
 $failed = $invoke(['prompt'=>'fixture-provider-error','scope'=>'section','page_id'=>$blueprint['pages'][0]['id'],'section_id'=>$blueprint['pages'][0]['sections'][0]['id']]);
-formCheck($failed['source']==='smart-assistant' && $used()===$beforeCredits, 'Failed provider has no returned usage charge');
-formCheck($failed['blueprint']['theme']===$blueprint['theme'] && $failed['blueprint']['summary']===$blueprint['summary'], 'Fallback keeps global settings in section scope');
-$fallback = $invoke(['prompt'=>'fixture-provider-error สีทอง เพิ่มหน้าใหม่ ข่าว สมัคร','scope'=>'page','page_id'=>$blueprint['pages'][0]['id']]);
-formCheck(count($fallback['blueprint']['pages'])===count($blueprint['pages']) && $fallback['blueprint']['theme']===$blueprint['theme'], 'Fallback scoped page cannot add another page or change theme');
-formCheck(array_slice($fallback['blueprint']['pages'],1)===array_slice($blueprint['pages'],1), 'Fallback other pages exact');
+formCheck(! isset($failed['blueprint']) && $used()===$beforeCredits, 'Failed provider has no charge and returns no blueprint');
 $plan->grants()->where('code',EntitlementCatalog::LAB_CREDITS)->update(['ceiling'=>$used()]);
 $owner->unsetRelation('entitlement');
 $before = $calls();
@@ -84,8 +80,6 @@ formCheck($calls()===$before, 'Exhausted credit prevents vendor request');
 config(['ai.providers.fictional.api_key'=>'']);
 $beforeCredits = $used();
 $local = $invoke(['scope'=>'section','page_id'=>$blueprint['pages'][0]['id'],'section_id'=>$blueprint['pages'][0]['sections'][0]['id'],'prompt'=>'สีทอง เปลี่ยนชื่อร้านเป็น ทดสอบ เพิ่มฟอร์ม']);
-formCheck($local['source']==='smart-assistant' && $used()===$beforeCredits && $calls()===$before, 'No provider uses local editor without quota spend or network');
-formCheck($local['blueprint']['theme']===$blueprint['theme'] && $local['blueprint']['shared']===$blueprint['shared'], 'Local selected-section edit preserves global brand and theme');
-formCheck(array_slice($local['blueprint']['pages'][0]['sections'],1)===array_slice($blueprint['pages'][0]['sections'],1), 'Local selected-section edit preserves sibling sections');
+formCheck(! isset($local['blueprint']) && $used()===$beforeCredits && $calls()===$before, 'No provider: Builder says AI is unavailable, without quota spend or network');
 formCheck(App\Models\LabChangeProposal::count()===0 && App\Models\LabModuleInstallation::count()===0, 'Editing does not apply schemas or create modules');
 formResult('Builder AI provider, credit and exact scope contract through Postman HTTP');

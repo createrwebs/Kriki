@@ -78,7 +78,32 @@
                                                 @if ($booking->status !== 'no_show')
                                                     <button type="button" wire:click="setStatus({{ $booking->id }}, 'no_show')" class="{{ $small }}">{{ __('studio.Did not come') }}</button>
                                                 @endif
-                                                <button type="button" wire:click="setStatus({{ $booking->id }}, 'cancelled')" wire:confirm="{{ __('studio.Cancel this booking? The time becomes free again.') }}" class="cursor-pointer rounded-lg px-2.5 py-1.5 text-[13px] text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40">{{ __('studio.Cancel booking') }}</button>
+                                                @if (in_array($booking->status, ['pending', 'confirmed'], true) && $booking->starts_at->isFuture())
+                                                    <button type="button" wire:click="startMove({{ $booking->id }})" class="{{ $small }}">{{ __('studio.Move') }}</button>
+                                                @endif
+                                                <button type="button" wire:click="setStatus({{ $booking->id }}, 'cancelled')" wire:confirm="{{ $booking->email ? __('studio.Cancel this booking? The time becomes free again, and the customer gets an email.') : __('studio.Cancel this booking? The time becomes free again.') }}" class="cursor-pointer rounded-lg px-2.5 py-1.5 text-[13px] text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40">{{ __('studio.Cancel booking') }}</button>
+                                            </div>
+                                        @endif
+                                        @if ($movingId === $booking->id)
+                                            <div class="w-full rounded-lg border border-krikkit-line bg-krikkit-soft/40 p-3" wire:key="move-{{ $booking->id }}">
+                                                <p class="text-[13px] font-medium text-krikkit-fg">{{ __('studio.Move this booking to') }}</p>
+                                                <div class="mt-2 flex flex-wrap items-center gap-2">
+                                                    <input type="date" wire:model.live="moveDate" class="h-9 rounded-lg border border-krikkit-line bg-krikkit-surface px-2 text-sm text-krikkit-fg" aria-label="{{ __('studio.Date') }}">
+                                                    <button type="button" wire:click="cancelMove" class="{{ $small }}">{{ __('studio.Cancel') }}</button>
+                                                </div>
+                                                @if ($moveSlots === [])
+                                                    <p class="mt-2 text-[13px] text-krikkit-muted">{{ __('studio.No free times on this day. Try another day.') }}</p>
+                                                @else
+                                                    <div class="mt-2 flex flex-wrap gap-1">
+                                                        @foreach ($moveSlots as $slot)
+                                                            <button type="button" wire:click="moveTo('{{ $slot['start'] }}')" wire:key="slot-{{ $slot['start'] }}" class="{{ $small }}">{{ $slot['time'] }}</button>
+                                                        @endforeach
+                                                    </div>
+                                                @endif
+                                                @error('move') <p class="mt-2 text-[13px] text-red-700 dark:text-red-300" role="alert">{{ $message }}</p> @enderror
+                                                @if ($booking->email)
+                                                    <p class="mt-2 text-[12px] text-krikkit-muted">{{ __('studio.The customer gets an email with the new time.') }}</p>
+                                                @endif
                                             </div>
                                         @endif
                                     </li>
@@ -225,6 +250,9 @@
                         </div>
                         <div class="sm:col-span-2">
                             <krikkit:switch wire:model="settingsForm.auto_confirm" :label="__('studio.Confirm bookings straight away')" />
+                        </div>
+                        <div class="sm:col-span-2">
+                            <krikkit:switch wire:model="settingsForm.send_reminders" :label="__('studio.Email customers a reminder the day before')" />
                         </div>
                         <div class="flex items-center gap-3 sm:col-span-2 lg:col-span-4">
                             <krikkit:button type="submit" size="sm">{{ __('studio.Save rules') }}</krikkit:button>

@@ -2,6 +2,9 @@
 
 namespace App\Livewire\Studio\Options;
 
+use App\Lab\Booking\BookingCalendar;
+use App\Lab\Booking\NotAnOfferedTime;
+use App\Lab\Booking\SlotTaken;
 use App\Lab\LabProjectAccess;
 use App\Livewire\Studio\Traits\HasStudioChrome;
 use App\Models\Booking;
@@ -67,7 +70,45 @@ class ProjectBookingsComponent extends Component
     {
         $this->authorizeOwner($this->project);
         abort_unless(in_array($status, Booking::STATUSES, true), 422);
-        $this->project->bookings()->findOrFail($bookingId)->update(['status' => $status]);
+        app(BookingCalendar::class)->changeStatus($this->project->bookings()->findOrFail($bookingId), $status);
+    }
+
+    public ?int $movingId = null;
+    public string $moveDate = '';
+
+    public function startMove(int $bookingId): void
+    {
+        $this->authorizeOwner($this->project);
+        $booking = $this->project->bookings()->findOrFail($bookingId);
+        $this->movingId = $booking->id;
+        $this->moveDate = $booking->starts_at->setTimezone($this->timezone())->format('Y-m-d');
+        $this->resetValidation('move');
+    }
+
+    public function cancelMove(): void
+    {
+        $this->movingId = null;
+        $this->moveDate = '';
+        $this->resetValidation('move');
+    }
+
+    public function moveTo(string $start): void
+    {
+        $this->authorizeOwner($this->project);
+        $booking = $this->project->bookings()->findOrFail($this->movingId);
+        try {
+            app(BookingCalendar::class)->move($booking, CarbonImmutable::parse($start));
+        } catch (SlotTaken) {
+            $this->addError('move', __('studio.Someone has just taken that time. Pick another.'));
+
+            return;
+        } catch (NotAnOfferedTime|\InvalidArgumentException|\Carbon\Exceptions\InvalidFormatException) {
+            $this->addError('move', __('studio.That time is not open. Pick one of the times shown.'));
+
+            return;
+        }
+        $this->cancelMove();
+        $this->dispatch('booking-moved');
     }
 
     public function saveService(): void
@@ -203,6 +244,7 @@ class ProjectBookingsComponent extends Component
             'settingsForm.max_days_ahead' => ['required', 'integer', 'min:1', 'max:365'],
             'settingsForm.shared_schedule' => ['boolean'],
             'settingsForm.auto_confirm' => ['boolean'],
+            'settingsForm.send_reminders' => ['boolean'],
         ])['settingsForm'];
 
         $this->project->bookingSettings()->updateOrCreate([], [
@@ -240,6 +282,9 @@ class ProjectBookingsComponent extends Component
             'weekdays' => [1 => __('studio.Monday'), 2 => __('studio.Tuesday'), 3 => __('studio.Wednesday'), 4 => __('studio.Thursday'), 5 => __('studio.Friday'), 6 => __('studio.Saturday'), 7 => __('studio.Sunday')],
             'intervals' => self::INTERVALS,
             'timezones' => self::TIMEZONES,
+            'moveSlots' => $this->movingId !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/D', $this->moveDate) === 1
+                ? app(BookingCalendar::class)->slotsForMove($this->project->bookings()->findOrFail($this->movingId), $this->moveDate)
+                : [],
         ]);
     }
 

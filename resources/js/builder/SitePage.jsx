@@ -410,6 +410,113 @@ function LiveBooking({ endpoint }) {
     )
 }
 
+/** Section types with their own look, which are never read as a form, a news list or a cart. */
+const OWN_TYPES = ['gallery', 'testimonials', 'faq', 'map', 'team', 'pricing', 'news']
+
+const NEWS_MESSAGES = {
+    loading: 'กำลังโหลดข่าว...',
+    empty: 'ยังไม่มีข่าวหรือบทความ',
+    failed: 'โหลดข่าวไม่สำเร็จ ลองรีเฟรชหน้าอีกครั้ง',
+    missing: 'ไม่พบบทความนี้แล้ว',
+    preview: 'ตัวอย่าง บนเว็บจริงจะแสดงบทความที่คุณเขียนในหน้า "ข่าวและบทความ" ของหลังบ้าน',
+}
+
+function NewsPreview() {
+    return (
+        <div className="bp-news">
+            {['ข่าวตัวอย่าง: เปิดตัวบริการใหม่', 'บทความตัวอย่าง: เคล็ดลับดูแลบ้านหน้าฝน', 'ข่าวตัวอย่าง: ผลงานล่าสุดของทีม'].map((title, i) => (
+                <article key={title} className="bp-news-card">
+                    <div className="bp-news-image bp-shop-noimage" aria-hidden="true" />
+                    <small>{i + 2} ธ.ค. 2569</small>
+                    <h3>{title}</h3>
+                    <p>สรุปสั้น ๆ ของบทความจะขึ้นตรงนี้</p>
+                </article>
+            ))}
+            <p className="bp-form-status">{NEWS_MESSAGES.preview}</p>
+        </div>
+    )
+}
+
+/** The owner's published posts, newest first. Opening one shows it in place, and #news-<key> links straight to it. */
+function LiveNews({ endpoint }) {
+    const [list, setList] = React.useState({ status: 'loading', posts: [] })
+    const [open, setOpen] = React.useState({ status: 'idle', post: null })
+    const readHash = () => (typeof window !== 'undefined' ? (window.location.hash.match(/^#news-([a-z0-9]{8})$/) || [])[1] : null) || null
+
+    React.useEffect(() => {
+        let alive = true
+        fetch(endpoint, { headers: { Accept: 'application/json' } })
+            .then(async (response) => {
+                const body = await response.json().catch(() => null)
+                if (! alive) return
+                setList(response.ok && Array.isArray(body?.posts) ? { status: 'ready', posts: body.posts } : { status: 'failed', posts: [] })
+            })
+            .catch(() => alive && setList({ status: 'failed', posts: [] }))
+        return () => { alive = false }
+    }, [endpoint])
+
+    const show = React.useCallback(async (key) => {
+        if (! key) { setOpen({ status: 'idle', post: null }); return }
+        setOpen({ status: 'loading', post: null })
+        try {
+            const response = await fetch(`${endpoint}/${encodeURIComponent(key)}`, { headers: { Accept: 'application/json' } })
+            const body = await response.json().catch(() => null)
+            setOpen(response.ok && body?.post ? { status: 'ready', post: body.post } : { status: 'missing', post: null })
+        } catch {
+            setOpen({ status: 'missing', post: null })
+        }
+    }, [endpoint])
+
+    React.useEffect(() => {
+        show(readHash())
+        const onHash = () => show(readHash())
+        window.addEventListener('hashchange', onHash)
+        return () => window.removeEventListener('hashchange', onHash)
+    }, [show])
+
+    const go = (key) => {
+        if (key) window.location.hash = `news-${key}`
+        else window.history.replaceState(null, '', window.location.pathname + window.location.search)
+        show(key)
+    }
+
+    if (open.status !== 'idle') {
+        return (
+            <div className="bp-news">
+                <button type="button" className="bp-news-back" onClick={() => go(null)}>← ข่าวทั้งหมด</button>
+                {open.status === 'loading' ? <p className="bp-form-status">{NEWS_MESSAGES.loading}</p> : null}
+                {open.status === 'missing' ? <p className="bp-form-status">{NEWS_MESSAGES.missing}</p> : null}
+                {open.post ? (
+                    <article className="bp-news-article">
+                        <small>{open.post.date}</small>
+                        <h3>{open.post.title}</h3>
+                        {open.post.image ? <div className="bp-news-hero" role="img" aria-label={open.post.title} style={{ backgroundImage: `url("${String(open.post.image).replace(/["\\]/g, '')}")` }} /> : null}
+                        {String(open.post.body || '').split(/\n\s*\n/).filter((p) => p.trim()).map((paragraph, i) => <p key={i}>{paragraph}</p>)}
+                    </article>
+                ) : null}
+            </div>
+        )
+    }
+    if (list.status === 'loading') return <div className="bp-news"><p className="bp-form-status">{NEWS_MESSAGES.loading}</p></div>
+    if (list.status === 'failed') return <div className="bp-news"><p className="bp-form-status">{NEWS_MESSAGES.failed}</p></div>
+    if (list.posts.length === 0) return <div className="bp-news"><p className="bp-form-status">{NEWS_MESSAGES.empty}</p></div>
+
+    return (
+        <div className="bp-news">
+            {list.posts.map((post) => (
+                <article key={post.key} className="bp-news-card">
+                    {post.image
+                        ? <div className="bp-news-image" role="img" aria-label={post.title} style={{ backgroundImage: `url("${String(post.image).replace(/["\\]/g, '')}")` }} />
+                        : <div className="bp-news-image bp-shop-noimage" aria-hidden="true" />}
+                    {post.date ? <small>{post.date}</small> : null}
+                    <h3><a href={`#news-${post.key}`} onClick={(e) => { e.preventDefault(); go(post.key) }}>{post.title}</a></h3>
+                    {post.summary ? <p>{post.summary}</p> : null}
+                </article>
+            ))}
+        </div>
+    )
+}
+
 const SHOP_MESSAGES = {
     loading: 'กำลังโหลดสินค้า...',
     empty: 'ร้านยังไม่มีสินค้าวางขาย',
@@ -832,6 +939,7 @@ function Section({
     formEndpoint = null,
     bookingEndpoint = null,
     shopEndpoint = null,
+    postsEndpoint = null,
     routes = [],
     onFollowLink = null,
 }) {
@@ -840,8 +948,8 @@ function Section({
     const { cleanHeading, widgetTag } = stripWidgetTag(heading)
     const isBooking = type === 'booking'
     const isProducts = type === 'products'
-    const isFormWidget = ! isBooking && ! isProducts && ! ['gallery', 'testimonials', 'faq', 'map'].includes(type) && /\[widget:form\]|แบบฟอร์ม|ติดต่อเรา|ลงทะเบียน|จองคิว|แจ้งชำระเงิน/i.test(`${heading} ${body}`) && items.length > 0
-    const isOwnType = ['gallery', 'testimonials', 'faq', 'map'].includes(type)
+    const isFormWidget = ! isBooking && ! isProducts && ! OWN_TYPES.includes(type) && /\[widget:form\]|แบบฟอร์ม|ติดต่อเรา|ลงทะเบียน|จองคิว|แจ้งชำระเงิน/i.test(`${heading} ${body}`) && items.length > 0
+    const isOwnType = OWN_TYPES.includes(type)
     const isNewsWidget = ! isOwnType && /\[widget:news\]|ข่าวสาร|บทความ|อัปเดต|โปรโมชั่น/i.test(`${heading} ${body}`) && items.length > 0
     const isCartWidget = ! isOwnType && /\[widget:cart\]|ตะกร้าสินค้า|รายการสินค้า|ชำระเงิน|promptpay/i.test(`${heading} ${body}`) && items.length > 0
     const editable = typeof onEdit === 'function'
@@ -953,7 +1061,7 @@ function Section({
                                 ✨ สั่ง AI แก้ส่วนนี้
                             </button>
                         ) : null}
-                        {! isBooking && ! isProducts && items.length < 6 ? (
+                        {! isBooking && ! isProducts && type !== 'news' && items.length < 6 ? (
                             <button
                                 type="button"
                                 className="bp-wysiwyg-btn"
@@ -1061,6 +1169,8 @@ function Section({
                 bookingEndpoint && ! editable ? <LiveBooking endpoint={bookingEndpoint} /> : <BookingPreview />
             ) : isProducts ? (
                 shopEndpoint && ! editable ? <LiveShop endpoint={shopEndpoint} /> : <ProductsPreview />
+            ) : type === 'news' ? (
+                postsEndpoint && ! editable ? <LiveNews endpoint={postsEndpoint} /> : <NewsPreview />
             ) : isFormWidget && ! editable ? (
                 <LiveForm sectionId={section.id} items={items} endpoint={formEndpoint} />
             ) : isFormWidget ? (
@@ -1147,6 +1257,47 @@ function Section({
                             <span className="bp-cart-btn">+ หยิบใส่ตะกร้า / ชำระเงิน</span>
                         </article>
                     ))}
+                </div>
+            ) : type === 'team' && items.length ? (
+                <div className="bp-team">
+                    {items.map((item) => {
+                        const person = extractTrustedImageUrl(item.body)
+                        return (
+                            <figure key={item.id} className="bp-team-member">
+                                {person.imageUrl
+                                    ? <div className="bp-team-photo" role="img" aria-label={item.title} style={{ backgroundImage: `url("${person.imageUrl.replace(/["\\]/g, '')}")` }} />
+                                    : <div className="bp-team-photo bp-team-initial" aria-hidden="true">{String(item.title || '?').replace(/^(คุณ|นาย|นาง|นางสาว|ดร\.|Dr\.?)\s*/u, '').charAt(0)}</div>}
+                                <figcaption>
+                                    <strong
+                                        className={editable ? 'bp-editable' : undefined}
+                                        contentEditable={editable || undefined}
+                                        suppressContentEditableWarning={editable || undefined}
+                                        onBlur={editable ? (e) => commitItemTitle(item.id, e.currentTarget.textContent) : undefined}
+                                    >
+                                        {item.title}
+                                    </strong>
+                                    {person.cleanText ? <span>{person.cleanText}</span> : null}
+                                </figcaption>
+                            </figure>
+                        )
+                    })}
+                </div>
+            ) : type === 'pricing' && items.length ? (
+                <div className="bp-pricing">
+                    {items.map((item) => {
+                        // "[แนะนำ]" in a plan's name marks it as the one to pick. The first line of its text is the price, the rest its features.
+                        const featured = /\[(แนะนำ|recommended)\]/i.test(item.title || '')
+                        const name = String(item.title || '').replace(/\s*\[(แนะนำ|recommended)\]\s*/ig, ' ').trim()
+                        const [price, ...features] = String(item.body || '').split('\n').map((line) => line.replace(/^\s*[-•]\s*/, '').trim()).filter(Boolean)
+                        return (
+                            <article key={item.id} className={`bp-plan${featured ? ' bp-plan-featured' : ''}`}>
+                                {featured ? <span className="bp-plan-badge">แนะนำ</span> : null}
+                                <h3>{name}</h3>
+                                {price ? <p className="bp-plan-price">{price}</p> : null}
+                                {features.length ? <ul>{features.map((f, i) => <li key={i}>{f}</li>)}</ul> : null}
+                            </article>
+                        )
+                    })}
                 </div>
             ) : type === 'faq' && items.length ? (
                 <div className="bp-faq">
@@ -1299,6 +1450,7 @@ export function SitePage({
     formEndpoint = null,
     bookingEndpoint = null,
     shopEndpoint = null,
+    postsEndpoint = null,
 }) {
     const palette = themeColours(blueprint.theme, catalog.palettes)
     const editable = typeof onEdit === 'function'
@@ -1387,6 +1539,7 @@ export function SitePage({
                         formEndpoint={formEndpoint}
                         bookingEndpoint={bookingEndpoint}
                         shopEndpoint={shopEndpoint}
+                        postsEndpoint={postsEndpoint}
                         routes={routes}
                         onFollowLink={followLink}
                     />

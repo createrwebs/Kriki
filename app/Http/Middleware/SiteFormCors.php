@@ -19,7 +19,7 @@ final class SiteFormCors
 
     public function handle(Request $request, Closure $next): Response
     {
-        if (! $request->is('api/site-forms/*', 'api/site-bookings/*', 'api/site-shop/*')) return $next($request);
+        if (! $request->is('api/site-forms/*', 'api/site-bookings/*', 'api/site-shop/*', 'api/site-posts/*')) return $next($request);
 
         $origin = $request->header('Origin');
         $project = LabProject::query()->where('uuid', (string) $request->segment(3))->first();
@@ -40,7 +40,7 @@ final class SiteFormCors
 
         $response->headers->set('Access-Control-Allow-Origin', $origin);
         $response->headers->set('Vary', 'Origin', false);
-        $response->headers->set('Access-Control-Allow-Methods', $request->is('api/site-bookings/*', 'api/site-shop/*') ? 'GET, POST, OPTIONS' : 'POST, OPTIONS');
+        $response->headers->set('Access-Control-Allow-Methods', $request->is('api/site-posts/*') ? 'GET, OPTIONS' : ($request->is('api/site-bookings/*', 'api/site-shop/*') ? 'GET, POST, OPTIONS' : 'POST, OPTIONS'));
         $response->headers->set('Access-Control-Allow-Headers', 'Content-Type, Accept');
         $response->headers->set('Cache-Control', 'no-store');
         $response->headers->remove('Access-Control-Allow-Credentials');

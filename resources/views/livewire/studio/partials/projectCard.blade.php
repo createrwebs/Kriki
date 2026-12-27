@@ -100,6 +100,10 @@
                     <krikkit:icon name="calendar-days" class="size-3.5 shrink-0" />
                     <span>{{ __('studio.Bookings') }}</span>
                 </a>
+                <a href="{{ route('projects.posts', $project) }}" role="menuitem" class="{{ $menuItem }}">
+                    <krikkit:icon name="newspaper" class="size-3.5 shrink-0" />
+                    <span>{{ __('studio.News and articles') }}</span>
+                </a>
                 <a href="{{ route('projects.shop', $project) }}" role="menuitem" class="{{ $menuItem }}">
                     <krikkit:icon name="shopping-bag" class="size-3.5 shrink-0" />
                     <span>{{ __('studio.Shop') }}</span>

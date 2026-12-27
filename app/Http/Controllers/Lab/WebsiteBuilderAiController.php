@@ -88,6 +88,7 @@ final class WebsiteBuilderAiController extends Controller
                 }
                 if (($section['type'] ?? null) === 'booking') $widgets['booking'] = true;
                 if (($section['type'] ?? null) === 'products') $widgets['products'] = true;
+                if (($section['type'] ?? null) === 'news') $widgets['news'] = true;
             }
         }
 
@@ -407,6 +408,9 @@ STRICT SCHEMA RULES:
    - type "testimonials": variant "default" (each item `title` is who said it and `body` is what they said)
    - type "faq": variant "default" (each item `title` is a question and `body` its answer)
    - type "map": variant "default" (`body` is the full address; keep `items` empty)
+   - type "news": variant "default" (the owner's real news and articles, written in the backend; keep `items` empty and never invent posts)
+   - type "team": variant "default" (each item `title` is a person's name and `body` their role, optionally followed by "[Section Image: https://images.unsplash.com/...]")
+   - type "pricing": variant "default" (each item is a plan or package: `title` is its name, adding " [แนะนำ]" to the one to recommend; `body` starts with the price on its own line, then one feature per line)
 7. Each section has `id` (UUID), `type`, `variant`, `heading` (<=120 chars), `body` (<=2000 chars), and `items` (0 to 6 items, each `{id, title, body}`).
    A page may also have `description` (<=160 chars): one or two plain sentences that Google and LINE or Facebook link previews show for that page. Write it for people searching, in the site's language, and name what the page offers and where.
    `shared.contact` holds how visitors reach the business: `phone`, `line` (a LINE ID such as "@shop" or a line.me link), `facebook` and `instagram` (https links), `email`, `hours` (opening hours, <=120 chars). Fill in only details the brief or the current draft gives; never invent a phone number, LINE ID, link or address, and keep the draft's details unless the user asks to change them. The site shows them in the footer and as floating LINE and call buttons.
@@ -415,10 +419,10 @@ STRICT SCHEMA RULES:
 9. WIDGET CONVENTIONS:
    - Booking Widget: when the brief mentions appointments, reservations, queues or booking (จอง, นัด, คิว), add a section with `type` "booking", a short `heading` and `body`, and empty `items`. Visitors pick a service, a day and a free time there; the owner sets services and opening hours in the backend, so never list times or prices in it.
    - Custom Form Widget: set section `type` to "cta", include `[widget:form]` in `heading`, and make each item in `items` a form field where `title` is the field label and `body` starts with `[type:text]`, `[type:tel]`, `[type:email]`, `[type:select] ตัวเลือก: A, B, C`, `[type:date]`, `[type:file]`, or `[type:textarea]`.
-   - News/Articles Widget: set section `type` to "cards", include `[widget:news]` in `heading`, and populate `items` with news headlines & summaries.
+   - News/Articles: add a section with `type` "news", a short `heading` and `body`, and empty `items`. It lists the posts the owner writes; never write made-up news into it or into "cards".
    - Shop Widget: when the site sells products, add a section with `type` "products", a short `heading` and `body`, and empty `items`. It shows the owner's real products with a cart and checkout; the owner adds products and prices in the backend, so never write product names or prices into it, and never build a cart with "cards" or `[widget:cart]`.
    - Use "faq", "testimonials", "gallery" and "map" for those kinds of content instead of "cards". Mark sample reviews and sample answers as examples, because the owner must replace them with real ones.
-   - Pricing for services that are not sold online can still be a "cards" section with the price in each item's `title`.
+   - Prices for services or packages that are not sold online go in a "pricing" section. Mark sample prices as examples, because the owner must replace them with real ones.
 SYS;
         $catalogNow = (new TemplateCatalog)->all();
         $system = strtr($system, [

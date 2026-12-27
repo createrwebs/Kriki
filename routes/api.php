@@ -12,6 +12,10 @@ Route::prefix('/site-shop/{project:uuid}')->controller(\App\Http\Controllers\Api
     Route::get('/orders/{number}', 'show')->middleware('throttle:site-booking-reads')->name('site-shop.orders.show');
     Route::post('/orders/{number}/slip', 'slip')->middleware('throttle:site-shop-orders')->name('site-shop.orders.slip');
 });
+Route::prefix('/site-posts/{project:uuid}')->controller(\App\Http\Controllers\Api\SitePostController::class)->group(function (): void {
+    Route::get('/', 'index')->middleware('throttle:site-booking-reads')->name('site-posts.index');
+    Route::get('/{key}', 'show')->where('key', '[a-z0-9]{8}')->middleware('throttle:site-booking-reads')->name('site-posts.show');
+});
 Route::prefix('/site-bookings/{project:uuid}')->controller(\App\Http\Controllers\Api\SiteBookingController::class)->group(function (): void {
     Route::get('/services', 'services')->middleware('throttle:site-booking-reads')->name('site-bookings.services');
     Route::get('/slots', 'slots')->middleware('throttle:site-booking-reads')->name('site-bookings.slots');

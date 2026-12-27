@@ -20,6 +20,7 @@ use Illuminate\Support\Str;
     'driver',
     'provider_invoice_id',
     'provider_subscription_id',
+    'provider_payment_id',
     'amount',
     'currency',
     'status',

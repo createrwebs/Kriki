@@ -164,7 +164,8 @@ final class CheckoutDesk
             ->post($base.'/v2/checkout/orders', [
                 'intent' => 'CAPTURE',
                 'purchase_units' => [[
-                    'custom_id' => $user->public_id,
+                    // Carried onto the capture, which has no reference_id: user:plan:interval.
+                    'custom_id' => $user->public_id.':'.$plan->slug.':'.$interval->value,
                     'reference_id' => $plan->slug.':'.$interval->value,
                     'description' => $plan->title.' ('.$interval->value.')',
                     'amount' => [

@@ -176,7 +176,10 @@ final class PaymentGatewayStore
                 ->first();
 
             if ($existing !== null) {
-                return $existing;
+                // The provider sent it again because we answered with an error: try once more.
+                return $existing->status === WebhookApplyStatus::Failed
+                    ? app(WebhookApplicator::class)->apply($existing)
+                    : $existing;
             }
         }
 

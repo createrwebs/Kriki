@@ -81,3 +81,10 @@ Artisan::command('bookings:send-reminders', function (\App\Lab\Booking\BookingCa
 })->purpose('Email customers a reminder the day before their confirmed booking');
 
 \Illuminate\Support\Facades\Schedule::command('bookings:send-reminders')->hourly()->withoutOverlapping();
+
+Artisan::command('bookings:release-unpaid', function (\App\Lab\Booking\BookingDeposits $deposits): int {
+    $this->info($deposits->releaseUnpaid().' unpaid booking(s) let go.');
+
+    return 0;
+})->purpose('Let go of bookings whose deposit was not paid in time');
+\Illuminate\Support\Facades\Schedule::command('bookings:release-unpaid')->everyFiveMinutes()->withoutOverlapping();

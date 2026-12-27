@@ -214,7 +214,93 @@ function BookingPreview() {
 }
 
 /** Lets a visitor pick a service, a day and a free time, and book it. Times come from the site owner's booking desk. */
+/** A booking whose deposit is due: pay it on Stripe, then see it confirmed when Stripe tells the shop. */
+function DepositPanel({ endpoint, held, onDone }) {
+    const [state, setState] = React.useState({ status: 'idle', message: '' })
+    const [phase, setPhase] = React.useState(() => {
+        if (typeof window === 'undefined') return 'due'
+        const value = new URLSearchParams(window.location.search).get('krikkit_deposit')
+        return value === 'paid' ? 'checking' : 'due'
+    })
+
+    React.useEffect(() => {
+        if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('krikkit_deposit')) {
+            const url = new URL(window.location.href)
+            url.searchParams.delete('krikkit_deposit')
+            window.history.replaceState(null, '', url.pathname + url.search + url.hash)
+        }
+        let alive = true
+        let tries = 0
+        const look = async () => {
+            tries += 1
+            try {
+                const response = await fetch(`${endpoint}/booking?token=${encodeURIComponent(held.token)}`, { headers: { Accept: 'application/json' } })
+                const body = await response.json().catch(() => null)
+                const booking = body?.booking
+                if (! alive) return
+                if (response.status === 404) { onDone(null); return }
+                if (booking && booking.status !== 'awaiting_deposit') {
+                    if (booking.deposit_status === 'paid') {
+                        onDone(`ชำระมัดจำแล้ว ${booking.status === 'pending' ? 'ร้านจะยืนยันการจองกับคุณอีกครั้ง' : 'จองเรียบร้อยแล้ว'}: ${booking.service}${booking.staff ? ` กับ ${booking.staff}` : ''}`)
+                    } else {
+                        onDone('หมดเวลาชำระมัดจำ การจองนี้ถูกยกเลิกแล้ว กรุณาเลือกเวลาใหม่')
+                    }
+                    return
+                }
+            } catch { /* look again */ }
+            if (alive && phase === 'checking' && tries < 20) setTimeout(look, 3000)
+            else if (alive && phase === 'checking') setPhase('slow')
+        }
+        look()
+        return () => { alive = false }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
+
+    const pay = async () => {
+        setState({ status: 'sending', message: '' })
+        try {
+            const response = await fetch(`${endpoint}/deposit`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify({ token: held.token, return_url: window.location.origin + window.location.pathname }),
+            })
+            const body = await response.json().catch(() => null)
+            if (response.ok && typeof body?.url === 'string' && body.url.startsWith('https://checkout.stripe.com/')) {
+                window.location.assign(body.url)
+                return
+            }
+            if (response.status === 409 || response.status === 404) { onDone(firstErrorMessage(body)); return }
+            setState({ status: 'error', message: response.status === 429 ? BOOKING_MESSAGES.tooMany : firstErrorMessage(body) })
+        } catch {
+            setState({ status: 'error', message: FORM_MESSAGES.failed })
+        }
+    }
+
+    const due = held.due ? new Date(held.due) : null
+    // The shop's own clock, the same one its booking times are in.
+    let dueText = null
+    try { dueText = due ? due.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', ...(held.tz ? { timeZone: held.tz } : {}) }) : null } catch { dueText = null }
+    return (
+        <div className="bp-booking bp-deposit" role="status">
+            <strong>{held.service}{held.time ? ` · ${held.time}` : ''}</strong>
+            {phase === 'checking' ? <p className="bp-form-status bp-form-sending">กำลังยืนยันการชำระมัดจำกับ Stripe...</p> : null}
+            {phase === 'slow' ? <p className="bp-form-status">Stripe ยังไม่แจ้งยืนยัน ถ้าตัดเงินแล้ว คุณจะได้รับอีเมลยืนยันการจอง</p> : null}
+            {phase === 'due' ? (
+                <>
+                    <p>ชำระมัดจำ <strong>{bahtLabel(held.deposit)}</strong>{dueText ? ` ภายใน ${dueText} น.` : ''} เพื่อยืนยันการจอง ถ้าไม่ชำระ ระบบจะปล่อยเวลานี้ให้คนอื่น</p>
+                    <button type="button" className="bp-demo-action" disabled={state.status === 'sending' || undefined} onClick={pay}>
+                        {state.status === 'sending' ? 'กำลังเปิดหน้าชำระเงิน...' : `จ่ายมัดจำด้วยบัตรหรือพร้อมเพย์ ${bahtLabel(held.deposit)}`}
+                    </button>
+                </>
+            ) : null}
+            {state.message ? <p className={`bp-form-status bp-form-${state.status}`} role="alert">{state.message}</p> : null}
+        </div>
+    )
+}
+
 function LiveBooking({ endpoint }) {
+    const holdKey = `krikkit-booking:${endpoint}`
+    const [held, setHeld] = React.useState(() => readStore(holdKey, null))
     const [info, setInfo] = React.useState({ status: 'loading', services: [], first: null, last: null, openWeekdays: null, closedDates: [] })
     const [serviceId, setServiceId] = React.useState(null)
     const [staffId, setStaffId] = React.useState(null)
@@ -238,7 +324,7 @@ function LiveBooking({ endpoint }) {
                 }
                 const openWeekdays = Array.isArray(body.open_weekdays) ? body.open_weekdays : null
                 const closedDates = Array.isArray(body.closed_dates) ? body.closed_dates : []
-                setInfo({ status: 'ready', services: body.services, first: body.first_date, last: body.last_date, openWeekdays, closedDates })
+                setInfo({ status: 'ready', services: body.services, first: body.first_date, last: body.last_date, openWeekdays, closedDates, timezone: body.timezone || null })
                 setServiceId(body.services[0].id)
                 const firstOpen = bookingDates(body.first_date, body.last_date, openWeekdays, closedDates).find((d) => ! d.closed)
                 setDate(firstOpen ? firstOpen.value : body.first_date)
@@ -285,6 +371,15 @@ function LiveBooking({ endpoint }) {
                 body: JSON.stringify({ service: service.id, start, ...form, website: trap, ...(staffId ? { staff: staffId } : {}) }),
             })
             const body = await response.json().catch(() => null)
+            if (response.ok && body?.booking?.status === 'awaiting_deposit' && body.booking.token) {
+                const hold = { token: body.booking.token, deposit: body.booking.deposit, due: body.booking.deposit_due_at, tz: info.timezone, service: service.name, time: chosen ? chosen.time : null }
+                writeStore(holdKey, hold)
+                setHeld(hold)
+                setState({ status: 'idle', message: '' })
+                setForm({ name: '', phone: '', email: '', note: '' })
+                setStart(null)
+                return
+            }
             if (response.ok) {
                 const pending = body?.booking?.status === 'pending'
                 const withWhom = body?.booking?.staff ? ` กับ ${body.booking.staff}` : ''
@@ -312,6 +407,21 @@ function LiveBooking({ endpoint }) {
         disabled: sending || undefined,
     })
 
+    if (held?.token) {
+        return (
+            <DepositPanel
+                endpoint={endpoint}
+                held={held}
+                onDone={(message) => {
+                    window.localStorage.removeItem(holdKey)
+                    setHeld(null)
+                    setState(message ? { status: message.startsWith('ชำระมัดจำแล้ว') ? 'sent' : 'error', message } : { status: 'idle', message: '' })
+                    loadSlots(serviceId, date, staffId)
+                }}
+            />
+        )
+    }
+
     return (
         <form className="bp-booking" onSubmit={submit}>
             <div className="bp-booking-step">
@@ -323,7 +433,7 @@ function LiveBooking({ endpoint }) {
                             className={`bp-booking-chip${s.id === service.id ? ' bp-booking-on' : ''}`}
                             onClick={() => { setServiceId(s.id); setStaffId(null) }}
                         >
-                            {s.name} · {s.duration_min} นาที{s.price !== null && s.price !== undefined ? ` · ${bahtLabel(s.price)}` : ''}
+                            {s.name} · {s.duration_min} นาที{s.price !== null && s.price !== undefined ? ` · ${bahtLabel(s.price)}` : ''}{s.deposit ? ` · มัดจำ ${bahtLabel(s.deposit)}` : ''}
                         </button>
                     ))}
                 </div>

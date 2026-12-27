@@ -3,7 +3,7 @@
         ? 'rounded-lg bg-krikkit-soft px-3 py-1.5 text-sm font-medium text-krikkit-fg'
         : 'cursor-pointer rounded-lg px-3 py-1.5 text-sm text-krikkit-fg-soft hover:bg-krikkit-soft';
     $statusLabel = [
-        'pending' => __('studio.Waiting for you'), 'confirmed' => __('studio.Confirmed'), 'attended' => __('studio.Came'),
+        'awaiting_deposit' => __('studio.Waiting for deposit'), 'pending' => __('studio.Waiting for you'), 'confirmed' => __('studio.Confirmed'), 'attended' => __('studio.Came'),
         'no_show' => __('studio.Did not come'), 'cancelled' => __('studio.Cancelled'),
     ];
     $small = 'cursor-pointer rounded-lg px-2.5 py-1.5 text-[13px] text-krikkit-fg-soft hover:bg-krikkit-soft';
@@ -58,6 +58,10 @@
                                             <p @class(['text-sm text-krikkit-fg', 'line-through opacity-60' => $booking->status === 'cancelled'])>
                                                 <strong>{{ $localStart->format('H:i') }}</strong> {{ $booking->service_name }}@if ($booking->staff_name) ({{ $booking->staff_name }})@endif · {{ $booking->customer_name }}
                                                 <span class="ml-1 rounded-full bg-krikkit-soft px-2 py-0.5 text-[11px] text-krikkit-fg">{{ $statusLabel[$booking->status] ?? $booking->status }}</span>
+                                                @if ($booking->deposit_satang)
+                                                    @php $depositState = ['due' => __('studio.deposit due'), 'paid' => __('studio.deposit paid'), 'failed' => __('studio.deposit failed'), 'expired' => __('studio.deposit not paid in time'), 'late' => __('studio.deposit paid too late: refund it in Stripe'), 'mismatch' => __('studio.deposit amount did not match: check Stripe')][$booking->deposit_status] ?? $booking->deposit_status; @endphp
+                                                    <span @class(['ml-1 rounded-full px-2 py-0.5 text-[11px]', 'bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-100' => in_array($booking->deposit_status, ['late', 'mismatch'], true), 'bg-krikkit-soft text-krikkit-fg' => ! in_array($booking->deposit_status, ['late', 'mismatch'], true)])>฿{{ number_format($booking->deposit_satang / 100) }} {{ $depositState }}</span>
+                                                @endif
                                             </p>
                                             <p class="text-[12px] text-krikkit-muted">
                                                 <a href="tel:{{ preg_replace('/[^0-9+]/', '', $booking->phone) }}" class="underline">{{ $booking->phone }}</a>
@@ -156,6 +160,13 @@
                         <krikkit:field :label="__('studio.Price (baht)')">
                             <krikkit:input type="number" min="0" step="0.01" wire:model="serviceForm.price" :invalid="$errors->has('serviceForm.price')" />
                             @error('serviceForm.price') <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror
+                        </krikkit:field>
+                        <krikkit:field :label="__('studio.Deposit (baht, optional)')">
+                            <krikkit:input type="number" min="10" step="0.01" wire:model="serviceForm.deposit" :invalid="$errors->has('serviceForm.deposit')" />
+                            @error('serviceForm.deposit') <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror
+                            @unless ($project->shopSettingsOrDefault()->acceptsStripe())
+                                <p class="mt-1 text-[12px] text-krikkit-muted">{{ __('studio.Deposits are taken through Stripe. Add your Stripe keys on the Shop page first; until then customers book without paying.') }}</p>
+                            @endunless
                         </krikkit:field>
                         <krikkit:field :label="__('studio.People at one time')">
                             <krikkit:input type="number" min="1" max="50" wire:model="serviceForm.capacity" :invalid="$errors->has('serviceForm.capacity')" />

@@ -125,10 +125,12 @@ class ProjectBookingsComponent extends Component
             'serviceForm.description' => ['nullable', 'string', 'max:500'],
             'serviceForm.duration_min' => ['required', 'integer', 'min:5', 'max:720'],
             'serviceForm.price' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
+            'serviceForm.deposit' => ['nullable', 'numeric', 'min:10', 'max:1000000'],
             'serviceForm.capacity' => ['required', 'integer', 'min:1', 'max:50'],
         ], attributes: [
             'serviceForm.name' => __('studio.Service name'), 'serviceForm.duration_min' => __('studio.Length (minutes)'),
             'serviceForm.price' => __('studio.Price (baht)'), 'serviceForm.capacity' => __('studio.People at one time'),
+            'serviceForm.deposit' => __('studio.Deposit (baht)'),
         ])['serviceForm'];
 
         $values = [
@@ -137,6 +139,7 @@ class ProjectBookingsComponent extends Component
             'duration_min' => (int) $data['duration_min'],
             'price_satang' => ($data['price'] ?? '') === '' || $data['price'] === null ? null : (int) round(((float) $data['price']) * 100),
             'capacity' => (int) $data['capacity'],
+            'deposit_satang' => ($data['deposit'] ?? '') === '' || $data['deposit'] === null ? null : (int) round(((float) $data['deposit']) * 100),
         ];
         if ($this->editingServiceId) {
             $this->project->bookingServices()->findOrFail($this->editingServiceId)->update($values);
@@ -154,6 +157,7 @@ class ProjectBookingsComponent extends Component
             'name' => $service->name, 'description' => $service->description ?? '', 'duration_min' => $service->duration_min,
             'price' => $service->price_satang === null ? '' : rtrim(rtrim(number_format($service->price_satang / 100, 2, '.', ''), '0'), '.'),
             'capacity' => $service->capacity,
+            'deposit' => $service->deposit_satang === null ? '' : rtrim(rtrim(number_format($service->deposit_satang / 100, 2, '.', ''), '0'), '.'),
         ];
     }
 
@@ -416,7 +420,7 @@ class ProjectBookingsComponent extends Component
     private function resetServiceForm(): void
     {
         $this->editingServiceId = null;
-        $this->serviceForm = ['name' => '', 'description' => '', 'duration_min' => 60, 'price' => '', 'capacity' => 1];
+        $this->serviceForm = ['name' => '', 'description' => '', 'duration_min' => 60, 'price' => '', 'deposit' => '', 'capacity' => 1];
         $this->resetValidation('serviceForm.*');
     }
 

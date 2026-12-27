@@ -45,7 +45,7 @@ foreach ($data['templates'] as $template) {
         formCheck($blueprint['kind'] === $kind && $blueprint['template_id'] === $template['id'] && $blueprint['start_mode'] === 'template', 'Factory preserves selected kind and template');
         formCheck($blueprint['title'] === 'เว็บไซต์ตัวอย่าง' && $blueprint['summary'] === 'สรุปที่เจ้าของแก้ไข', 'Factory preserves title and summary');
         formCheck($blueprint['shared'] === ['brand' => 'เว็บไซต์ตัวอย่าง', 'footer' => 'ข้อมูลและเนื้อหาตัวอย่างสมมติ'] && $blueprint['theme'] === ['palette' => 'forest', 'font' => 'sans', 'radius' => 'soft'], 'Factory provides shared and theme defaults');
-        formCheck($blueprint['pages'][0]['route'] === '/' && $blueprint['pages'][0]['title'] === 'Home' && count($blueprint['pages']) <= 5, 'Factory starts with Home and bounded page count');
+        formCheck($blueprint['pages'][0]['route'] === '/' && $blueprint['pages'][0]['title'] === 'หน้าแรก' && count($blueprint['pages']) <= 5, 'Factory starts with หน้าแรก and bounded page count');
         $ids = [];
         foreach ($blueprint['pages'] as $page) {
             $ids[] = $page['id'];

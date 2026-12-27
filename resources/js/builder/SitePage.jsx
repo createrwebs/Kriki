@@ -1,4 +1,5 @@
 import React from 'react'
+import { themeColours } from './colors.js'
 
 function extractTrustedImageUrl(text) {
     if (typeof text !== 'string' || ! text) return { cleanText: '', imageUrl: null, rawTag: '' }
@@ -526,7 +527,7 @@ export function SitePage({
     aiLoading = false,
     formEndpoint = null,
 }) {
-    const palette = catalog.palettes[blueprint.theme.palette]
+    const palette = themeColours(blueprint.theme, catalog.palettes)
     const editable = typeof onEdit === 'function'
     const style = {
         '--bp-bg': palette.background, '--bp-surface': palette.surface,

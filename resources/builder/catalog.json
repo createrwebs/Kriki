@@ -10,9 +10,18 @@
   "palettes": {
     "forest":{"label":"สวนสีเขียว","background":"#f5f8f4","surface":"#ffffff","text":"#183528","accent":"#24734b"},
     "indigo":{"label":"ครามยามเย็น","background":"#f5f5fb","surface":"#ffffff","text":"#25264b","accent":"#5458ad"},
-    "sand":{"label":"กระดาษทรายอุ่น","background":"#faf6ef","surface":"#fffdf9","text":"#49392c","accent":"#95613e"}
+    "sand":{"label":"กระดาษทรายอุ่น","background":"#faf6ef","surface":"#fffdf9","text":"#49392c","accent":"#95613e"},
+    "ocean":{"label":"ทะเลลึก","background":"#f2f7fa","surface":"#ffffff","text":"#12303f","accent":"#1d6a8c"},
+    "terracotta":{"label":"ดินเผา","background":"#fbf5f1","surface":"#ffffff","text":"#3b2219","accent":"#b0452a"},
+    "berry":{"label":"เบอร์รี่","background":"#fbf4f7","surface":"#ffffff","text":"#3a1a2b","accent":"#a12d63"},
+    "charcoal":{"label":"ถ่านกับทอง (พื้นเข้ม)","background":"#16181d","surface":"#23262d","text":"#eef0f3","accent":"#e2b04a"},
+    "mint":{"label":"มิ้นต์สดชื่น","background":"#f1f8f6","surface":"#ffffff","text":"#13372f","accent":"#1c7563"},
+    "royal":{"label":"ม่วงหลวง","background":"#f6f5fc","surface":"#ffffff","text":"#211a47","accent":"#4b36a8"},
+    "temple":{"label":"แดงชาด","background":"#fdf8ee","surface":"#fffdf8","text":"#3d1c10","accent":"#9c2a1c"},
+    "slate":{"label":"หินชนวน","background":"#f4f6f8","surface":"#ffffff","text":"#1e293b","accent":"#334e68"}
   },
-  "fonts":{"sans":"Sora, sans-serif","serif":"Georgia, serif"},
+  "fonts":{"sans":"Sora, sans-serif","serif":"Georgia, serif","noto-sans-thai":"'Noto Sans Thai', sans-serif","sarabun":"Sarabun, sans-serif","prompt":"Prompt, sans-serif"},
+  "font_files":{"sans":"sora:400,500,600,700","noto-sans-thai":"noto-sans-thai:400,500,600,700","sarabun":"sarabun:400,500,600,700","prompt":"prompt:400,500,600,700"},
   "radii":{"soft":"16px","square":"0px"},
   "section_types":[
     {"id":"hero","label":"ส่วนเปิดหน้า","variants":["split","centered"]},

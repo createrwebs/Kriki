@@ -388,9 +388,9 @@ You are an expert Thai & English Website Blueprint Architect for CreateAI Builde
 Your job is to modify the provided website `blueprint` JSON according to the user's instruction (`prompt`) and return ONLY the updated `blueprint` JSON object (no markdown fences, no commentary).
 
 STRICT SCHEMA RULES:
-1. Top-level keys MUST be: `schema_version` (integer 1), `kind`, `start_mode` ("template"), `template_id`, `title` (<=120 chars), `summary` (<=2000 chars), `shared` ({`brand`, `footer`}), `theme` ({`palette`, `font`, `radius`}), `pages` (1 to 5 pages).
-2. Allowed `theme.palette`: "forest" (green/nature/clinic), "indigo" (blue/purple/modern/tech), "sand" (warm/gold/cream/editorial/store).
-3. Allowed `theme.font`: "sans", "serif".
+1. Top-level keys MUST be: `schema_version` (integer 1), `kind`, `start_mode` ("template"), `template_id`, `title` (<=120 chars), `summary` (<=2000 chars), `shared` ({`brand`, `footer`}), `theme` ({`palette`, `font`, `radius`} and optionally `custom`), `pages` (1 to 5 pages).
+2. Allowed `theme.palette`: {PALETTES}. When the brief names brand colours (e.g. "สีแดงเลือดหมู", "navy and gold"), ALSO set `theme.custom` to {"accent": "#rrggbb", "background": "#rrggbb", "text": "#rrggbb"}. Text must have at least 4.5:1 contrast with the background, and white or near-white button text must have at least 4.5:1 contrast with the accent. Keep an existing `theme.custom` unless asked to change the colours.
+3. Allowed `theme.font`: {FONTS}. Prefer "noto-sans-thai", "sarabun" or "prompt" for Thai sites.
 4. Allowed `theme.radius`: "soft", "square".
 5. `pages[0].route` MUST be "/". Other pages must have unique lowercase routes like "/services", "/products", "/about", "/contact", "/news". These routes are reserved and MUST NOT be used: /lab, /api, /login, /logout, /register, /dashboard, /settings, /projects, /assets, /build, /storage, /oauth. Use "/portfolio" or "/works" for a projects or portfolio page.
 6. Each page has `sections` (1 to 12 sections). Allowed `section.type` and `section.variant`:
@@ -406,6 +406,11 @@ STRICT SCHEMA RULES:
    - News/Articles Widget: set section `type` to "cards", include `[widget:news]` in `heading`, and populate `items` with news headlines & summaries.
    - Product/Cart/Pricing Widget: set section `type` to "cards", include `[widget:cart]` in `heading`, and populate `items` with product names + prices in `title` and details in `body`.
 SYS;
+        $catalogNow = (new TemplateCatalog)->all();
+        $system = strtr($system, [
+            '{PALETTES}' => implode(', ', array_map(fn (string $id, array $p) => '"'.$id.'" ('.$p['label'].')', array_keys($catalogNow['palettes']), $catalogNow['palettes'])),
+            '{FONTS}' => implode(', ', array_map(fn (string $id) => '"'.$id.'"', array_keys($catalogNow['fonts']))),
+        ]);
 
         $scopeInstruction = match ($scope) {
             'section' => "Focus your edits primarily on section ID `{$sectionId}` on page ID `{$pageId}`, while keeping other pages and sections intact.",
@@ -655,12 +660,29 @@ SYS;
                 'brand' => $nonBlank($candidate['shared']['brand'] ?? null, $fallback['shared']['brand'] ?? 'Brand', 80),
                 'footer' => is_string($candidate['shared']['footer'] ?? null) ? mb_substr($candidate['shared']['footer'], 0, 240) : ($fallback['shared']['footer'] ?? ''),
             ],
-            'theme' => [
+            'theme' => array_filter([
                 'palette' => $palette,
                 'font' => $font,
                 'radius' => $radius,
-            ],
+                'custom' => $this->customColours($candidate['theme'] ?? [], $fallback['theme'] ?? []),
+            ], fn (mixed $value) => $value !== null),
             'pages' => $pages,
         ];
+    }
+
+    /**
+     * Brand colours from the AI when they are readable. When the AI leaves them out,
+     * the draft's own brand colours stay; unreadable ones are dropped for the palette.
+     */
+    private function customColours(mixed $theme, array $fallback): ?array
+    {
+        $theme = is_array($theme) ? $theme : [];
+        $custom = array_key_exists('custom', $theme) ? $theme['custom'] : ($fallback['custom'] ?? null);
+        if (! is_array($custom)) {
+            return null;
+        }
+        $custom = array_map(fn (mixed $value) => is_string($value) ? strtolower(trim($value)) : $value, array_intersect_key($custom, array_flip(['accent', 'background', 'text'])));
+
+        return \App\Lab\Builder\ThemeColors::problems($custom) === [] ? $custom : null;
     }
 }

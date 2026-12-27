@@ -48,7 +48,11 @@ final class BlueprintSchema
             'shared' => ['required', 'array:brand,footer'],
             'shared.brand' => ['required', 'string', 'max:80', $meaningfulText],
             'shared.footer' => ['present', 'string', 'max:240'],
-            'theme' => ['required', 'array:palette,font,radius'],
+            'theme' => ['required', 'array:palette,font,radius,custom'],
+            'theme.custom' => ['sometimes', 'array:accent,background,text'],
+            'theme.custom.accent' => ['required_with:theme.custom', 'string', 'regex:'.ThemeColors::HEX],
+            'theme.custom.background' => ['required_with:theme.custom', 'string', 'regex:'.ThemeColors::HEX],
+            'theme.custom.text' => ['required_with:theme.custom', 'string', 'regex:'.ThemeColors::HEX],
             'theme.palette' => ['required', 'string', Rule::in(array_keys($catalog['palettes']))],
             'theme.font' => ['required', 'string', Rule::in(array_keys($catalog['fonts']))],
             'theme.radius' => ['required', 'string', Rule::in(array_keys($catalog['radii']))],
@@ -116,6 +120,11 @@ final class BlueprintSchema
             }
         }
         if (! $visible) $errors['pages'] = 'At least one page must be visible in navigation.';
+        if (isset($blueprint['theme']['custom'])) {
+            foreach (ThemeColors::problems($blueprint['theme']['custom']) as $key => $message) {
+                $errors['theme.custom.'.$key] = $message;
+            }
+        }
         if ($errors !== []) throw ValidationException::withMessages($errors);
 
         return $blueprint;

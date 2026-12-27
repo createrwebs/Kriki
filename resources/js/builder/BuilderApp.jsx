@@ -9,6 +9,7 @@ import {
   validateBlueprint,
 } from "./blueprint.js";
 import { builderRequest } from "./transport.js";
+import { themeColours } from "./colors.js";
 import { BlueprintPreview } from "./BlueprintPreview.jsx";
 
 function Field({
@@ -52,6 +53,9 @@ function fieldLabel(path, blueprint) {
     "theme.palette": "Palette",
     "theme.font": "Typography",
     "theme.radius": "Corners",
+    "theme.custom.accent": "Brand accent colour",
+    "theme.custom.background": "Brand background colour",
+    "theme.custom.text": "Brand text colour",
   };
   if (Object.hasOwn(labels, path)) return labels[path];
   const match = path.match(
@@ -1163,7 +1167,10 @@ export function BuilderApp({ bootstrap }) {
                           onChange={(e) =>
                             edit({
                               type: "update-theme",
-                              patch: { [key]: e.target.value },
+                              // Picking a ready-made palette switches brand colours off so the choice shows.
+                              patch: key === "palette" && blueprint.theme.custom
+                                ? { palette: e.target.value, custom: null }
+                                : { [key]: e.target.value },
                             })
                           }
                         >
@@ -1177,6 +1184,61 @@ export function BuilderApp({ bootstrap }) {
                         </select>
                       </label>
                     ))}
+                  </div>
+                  <div className="builder-brand-colours">
+                    <label className="builder-check">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(blueprint.theme.custom)}
+                        onChange={(e) => {
+                          const current = themeColours(blueprint.theme, catalog.palettes);
+                          edit({
+                            type: "update-theme",
+                            patch: {
+                              custom: e.target.checked
+                                ? { accent: current.accent, background: current.background, text: current.text }
+                                : null,
+                            },
+                          });
+                        }}
+                      />
+                      <span>ใช้สีแบรนด์ของฉันเอง</span>
+                    </label>
+                    {blueprint.theme.custom ? (
+                      <div className="builder-theme-grid">
+                        {[
+                          ["accent", "สีหลัก (ปุ่มและลิงก์)"],
+                          ["background", "สีพื้นหลัง"],
+                          ["text", "สีตัวหนังสือ"],
+                        ].map(([key, label]) => {
+                          const custom = blueprint.theme.custom;
+                          const set = (value) =>
+                            edit({ type: "update-theme", patch: { custom: { ...custom, [key]: value } } });
+                          const problem = validation[`theme.custom.${key}`];
+                          return (
+                            <label className="builder-field" key={key}>
+                              <span>{label}</span>
+                              <span className="builder-colour-row">
+                                <input
+                                  type="color"
+                                  aria-label={label}
+                                  value={/^#[0-9a-f]{6}$/i.test(custom[key] || "") ? custom[key] : "#000000"}
+                                  onChange={(e) => set(e.target.value)}
+                                />
+                                <input
+                                  type="text"
+                                  value={custom[key] || ""}
+                                  maxLength={7}
+                                  spellCheck={false}
+                                  onChange={(e) => set(e.target.value.trim())}
+                                />
+                              </span>
+                              {problem ? <small className="builder-colour-problem" role="alert">{problem}</small> : null}
+                            </label>
+                          );
+                        })}
+                      </div>
+                    ) : null}
                   </div>
                   <Field
                     label="Brand name"

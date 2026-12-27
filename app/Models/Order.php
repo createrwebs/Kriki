@@ -60,6 +60,7 @@ class Order extends Model
             'items' => $this->items->map(fn (OrderItem $item) => [
                 'name' => $item->name, 'choice' => $item->choice, 'qty' => $item->qty, 'unit_price' => $item->unit_price_satang / 100,
             ])->all(),
+            'stripe' => $this->status === 'awaiting_payment' && (bool) $settings?->acceptsStripe(),
             'payment' => $settings?->acceptsPromptPay() ? [
                 'method' => 'promptpay',
                 'amount' => $this->total_satang / 100,

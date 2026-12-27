@@ -11,7 +11,9 @@ Route::prefix('/site-shop/{project:uuid}')->controller(\App\Http\Controllers\Api
     Route::post('/quote', 'quote')->middleware('throttle:site-shop-quotes')->name('site-shop.quote');
     Route::get('/orders/{number}', 'show')->middleware('throttle:site-booking-reads')->name('site-shop.orders.show');
     Route::post('/orders/{number}/slip', 'slip')->middleware('throttle:site-shop-orders')->name('site-shop.orders.slip');
+    Route::post('/orders/{number}/stripe', 'stripe')->middleware('throttle:site-shop-orders')->name('site-shop.orders.stripe');
 });
+Route::post('/site-stripe/{project:uuid}/webhook', \App\Http\Controllers\Api\SiteStripeWebhookController::class)->middleware('throttle:120,1')->name('site-stripe.webhook');
 Route::prefix('/site-posts/{project:uuid}')->controller(\App\Http\Controllers\Api\SitePostController::class)->group(function (): void {
     Route::get('/', 'index')->middleware('throttle:site-booking-reads')->name('site-posts.index');
     Route::get('/{key}', 'show')->where('key', '[a-z0-9]{8}')->middleware('throttle:site-booking-reads')->name('site-posts.show');

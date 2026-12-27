@@ -537,3 +537,4 @@ div.bp-news > .bp-form-status, .bp-news-back, .bp-news-article { grid-column: 1 
 .bp-news-article h3 { font-size: 1.6em; margin: 4px 0 14px; }
 .bp-news-hero { aspect-ratio: 16 / 9; margin-bottom: 16px; border-radius: var(--bp-radius, 16px); background: center/cover no-repeat; }
 .bp-news-article p { line-height: 1.75; }
+.bp-pay-card { margin: 10px 0 4px; }

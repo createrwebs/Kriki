@@ -7,6 +7,7 @@ use App\Lab\Shop\OrderStateError;
 use App\Lab\Shop\OutOfStock;
 use App\Lab\Shop\ShopClosed;
 use App\Lab\Shop\ShopOrders;
+use App\Lab\Shop\ShopStripe;
 use App\Mail\OrderPlacedMail;
 use App\Mail\OrderReceivedMail;
 use App\Models\LabProject;
@@ -124,6 +125,27 @@ final class SiteShopController extends Controller
         abort_if($order === null, 404, 'ไม่พบคำสั่งซื้อนี้');
 
         return response()->json(['order' => $order->load('items', 'payments')->publicView($project->shopSettingsOrDefault())]);
+    }
+
+    /** Sends the buyer to Stripe to pay by card or PromptPay. They come back to the site page they paid from. */
+    public function stripe(Request $request, LabProject $project, string $number, ShopStripe $stripe): JsonResponse
+    {
+        $order = $this->orders->findForBuyer($project, $number, (string) $request->query('token', ''));
+        abort_if($order === null, 404, 'ไม่พบคำสั่งซื้อนี้');
+        $origin = rtrim((string) $request->header('Origin', ''), '/');
+        $input = $request->validate(['return_url' => ['required', 'string', 'max:500', 'url:https,http']]);
+        // The buyer may only come back to the site they are paying on.
+        if ($origin === '' || ! (str_starts_with($input['return_url'], $origin.'/') || $input['return_url'] === $origin)) {
+            return response()->json(['message' => 'The return address is not on this site.', 'errors' => ['return_url' => ['The return address is not on this site.']]], 422);
+        }
+
+        try {
+            return response()->json(['url' => $stripe->startCheckout($order, $input['return_url'])]);
+        } catch (OrderStateError) {
+            return response()->json(['message' => $order->status === 'awaiting_payment' ? 'ร้านยังไม่เปิดรับบัตร' : 'คำสั่งซื้อนี้ไม่ต้องชำระเงินแล้ว'], 409);
+        } catch (\RuntimeException) {
+            return response()->json(['message' => 'เปิดหน้าชำระเงินไม่สำเร็จ ลองอีกครั้ง หรือโอนผ่านพร้อมเพย์แทน'], 502);
+        }
     }
 
     public function slip(Request $request, LabProject $project, string $number): JsonResponse

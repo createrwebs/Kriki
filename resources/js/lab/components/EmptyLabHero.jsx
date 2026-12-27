@@ -80,7 +80,8 @@ export function EmptyLabHero({ live, projectType = 'react', onProjectTypeChange 
         <div
             className={[
                 'lab-layout-pane mx-auto w-full max-w-2xl overflow-hidden px-4 sm:px-6',
-                live ? 'mb-0 max-h-0 -translate-y-3 opacity-0' : 'mb-8 max-h-[38rem] opacity-100',
+                // shrink-0: on a laptop screen the composer below would otherwise squeeze this pane to nothing and hide its links.
+                live ? 'mb-0 max-h-0 -translate-y-3 opacity-0' : 'mb-8 max-h-[38rem] shrink-0 opacity-100',
             ].join(' ')}
             aria-hidden={live}
         >

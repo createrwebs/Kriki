@@ -48,6 +48,41 @@ final class BuilderAiTest extends TestCase
         $this->assertSame($answer['theme'], $blueprint['theme']);
     }
 
+    public function test_without_a_chosen_template_the_plan_starts_from_the_template_that_fits_the_brief(): void
+    {
+        $this->enableAi();
+        $this->fakeAi('not json');
+
+        $this->actingAs($this->member)->postJson('/lab/builder/ai-plan', [
+            'prompt' => 'เว็บคลินิกทันตกรรม ให้ลูกค้าจองคิวออนไลน์ เลือกหมอได้', 'kind' => 'business', 'title' => 'คลินิก',
+        ]);
+
+        $this->assertAskedWithTemplate('booking-clinic');
+    }
+
+    public function test_a_template_the_member_chose_is_kept(): void
+    {
+        $this->enableAi();
+        $this->fakeAi('not json');
+
+        $this->actingAs($this->member)->postJson('/lab/builder/ai-plan', [
+            'prompt' => 'เว็บคลินิกทันตกรรม ให้ลูกค้าจองคิวออนไลน์', 'kind' => 'business', 'template_id' => 'business-studio', 'title' => 'คลินิก',
+        ]);
+
+        $this->assertAskedWithTemplate('business-studio');
+    }
+
+    public function test_the_brief_picks_a_template_only_from_the_chosen_kind(): void
+    {
+        $catalog = new TemplateCatalog;
+
+        $this->assertSame('booking-clinic', $catalog->suggest('business', 'ร้านทำผม รับนัดล่วงหน้า'));
+        $this->assertSame('company-profile', $catalog->suggest('business', 'บริษัทรับเหมาก่อสร้าง ขอใบเสนอราคา'));
+        $this->assertSame('business-studio', $catalog->suggest('business', 'ร้านกาแฟเล็ก ๆ แนะนำเมนู'));
+        $this->assertSame('storefront-demo', $catalog->suggest('ecommerce', 'คลินิก จองคิว'));
+        $this->assertSame('booking-clinic', $catalog->suggest('other', 'Dental clinic with online booking'));
+    }
+
     public function test_a_good_ai_answer_uses_credits(): void
     {
         $this->enableAi();
@@ -199,6 +234,15 @@ final class BuilderAiTest extends TestCase
         return $this->actingAs($this->member)->postJson('/lab/builder/ai-plan', [
             'prompt' => self::BRIEF, 'kind' => 'business', 'template_id' => 'business-studio', 'title' => 'บริษัทรับเหมา',
         ]);
+    }
+
+    private function assertAskedWithTemplate(string $templateId): void
+    {
+        Http::assertSent(function (HttpRequest $request) use ($templateId) {
+            $text = collect(json_decode($request->body(), true)['messages'] ?? [])->map(fn ($m) => is_string($m['content']) ? $m['content'] : json_encode($m['content'], JSON_UNESCAPED_UNICODE))->implode("\n");
+
+            return str_contains($text, '"template_id":"'.$templateId.'"');
+        });
     }
 
     private function enableAi(): void

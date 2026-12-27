@@ -20,6 +20,15 @@ const {
     setModuleState,
 } = modulesApi
 
+/** Built-in back-office pages that a Builder site's forms, bookings, shop and news post to. */
+const BUILT_IN_DESKS = [
+    ['overview', 'ภาพรวมเว็บ'],
+    ['bookings', 'จองคิว'],
+    ['shop', 'ร้านค้าและคำสั่งซื้อ'],
+    ['posts', 'ข่าวและบทความ'],
+    ['inbox', 'ข้อความจากฟอร์ม'],
+]
+
 const titles = {
     contact: 'ฟอร์มติดต่อ (Contact Form)',
     news: 'ข่าวสาร & ประชาสัมพันธ์ (News Feed)',
@@ -363,12 +372,14 @@ export default function ModulesDesk({ projectUuid, vfsContents = {}, onConnectDa
                     </div>
                 </div>
 
-                {templatePlan?.modules?.length ? (
-                    <aside className="studio-template-plan" aria-label="แผนเชื่อมต่อจาก template">
-                        <strong>แผนระบบจาก template: {templatePlan.template_id}</strong>
-                        <span>จุดเชื่อมต่อเหล่านี้ถูกเตรียมไว้แล้ว แต่ยังต้องตรวจ schema และฝังวิดเจ็ตเป็นรายโมดูล</span>
+                {templatePlan ? (
+                    <aside className="studio-template-plan" aria-label="หลังบ้านในตัวของเว็บนี้">
+                        <strong>เว็บนี้ใช้หลังบ้านในตัว ไม่ต้องเชื่อมฐานข้อมูลเอง</strong>
+                        <span>ฟอร์ม การจองคิว ร้านค้า และข่าวสารบนเว็บนี้ส่งข้อมูลเข้าหน้าเหล่านี้โดยตรง</span>
                         <div className="studio-template-plan-list">
-                            {templatePlan.modules.map(item => <span key={`${item.module}:${item.route}`}>{item.label} · {item.route}</span>)}
+                            {BUILT_IN_DESKS.map(([path, label]) => (
+                                <a key={path} href={`/projects/${encodeURIComponent(projectUuid)}/${path}`} target="_top">{label}</a>
+                            ))}
                         </div>
                     </aside>
                 ) : null}

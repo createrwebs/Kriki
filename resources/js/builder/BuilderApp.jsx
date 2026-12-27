@@ -7,6 +7,7 @@ import {
   readDraftList,
   sameBlueprint,
   validateBlueprint,
+  deskLinks,
 } from "./blueprint.js";
 import { builderRequest } from "./transport.js";
 import { themeColours } from "./colors.js";
@@ -444,7 +445,8 @@ export function BuilderApp({ bootstrap }) {
     try {
       const result = await builderRequest("/lab/builder/ai-plan", {
         method: "POST",
-        body: { prompt: prompt.slice(0, 2000), kind, template_id: templateId, title },
+        // The AI start shows no template choice, so the server picks the template that fits the brief.
+        body: { prompt: prompt.slice(0, 2000), kind, template_id: startMode === "template" ? templateId : null, title },
       });
       if (!result?.blueprint || Object.keys(validateBlueprint(result.blueprint, catalog)).length) {
         throw new Error("แผนจาก AI มีรูปแบบไม่ตรงกับโครงสร้างที่รองรับ ข้อมูลเดิมของคุณยังคงอยู่ครบถ้วน");
@@ -819,8 +821,8 @@ export function BuilderApp({ bootstrap }) {
         <p className="builder-disclosure">
           Save your design, then create a real React website project to build and
           preview in Lab. Creating a project uses your existing project quota.
-          Connect contact, news and store widgets in the Lab setup desk after creating
-          the project. Review database changes before applying them. Publishing is separate.
+          After creating the project, use the links that appear to set up bookings,
+          products, news and form messages. Publishing is separate.
         </p>
         {blueprint ? (
           <div className="builder-row-actions" style={{ flexWrap: "wrap", gap: "8px" }}>
@@ -832,7 +834,7 @@ export function BuilderApp({ bootstrap }) {
             {createdProject ? (
               <>
                 <a href={`/lab/${createdProject.uuid}/workspace`}>Open website workspace · draft revision {createdProject.revision}</a>
-                <a href={`/lab/${createdProject.uuid}/workspace?panel=modules`}>ตั้งค่าข้อมูลและ widget</a>
+                {deskLinks(blueprint, createdProject.uuid).map(([href, label]) => <a key={href} href={href}>{label}</a>)}
                 <button
                   type="button"
                   className="builder-danger"

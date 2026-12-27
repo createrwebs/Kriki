@@ -532,3 +532,16 @@ export function prepareSave(blueprint, draft, pending, idFactory = uuid) {
     revision: draft.revision,
   };
 }
+
+/** The back-office pages a new site needs, from the sections it uses. */
+export function deskLinks(blueprint, uuid) {
+  const base = `/projects/${encodeURIComponent(uuid)}`;
+  const sections = (blueprint?.pages || []).flatMap((p) => p.sections || []);
+  const has = (test) => sections.some(test);
+  const links = [[`${base}/overview`, "ภาพรวมเว็บ"]];
+  if (has((s) => s.type === "booking")) links.push([`${base}/bookings`, "ตั้งบริการและเวลาเปิดให้จอง"]);
+  if (has((s) => s.type === "products" || /\[widget:cart\]/.test(s.heading || ""))) links.push([`${base}/shop`, "เพิ่มสินค้าและการรับเงิน"]);
+  if (has((s) => s.type === "news" || /\[widget:news\]/.test(s.heading || ""))) links.push([`${base}/posts`, "เขียนข่าวและบทความ"]);
+  if (has((s) => /\[widget:form\]/.test(s.heading || ""))) links.push([`${base}/inbox`, "ข้อความจากฟอร์ม"]);
+  return links;
+}

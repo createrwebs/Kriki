@@ -390,7 +390,7 @@ You are an expert Thai & English Website Blueprint Architect for CreateAI Builde
 Your job is to modify the provided website `blueprint` JSON according to the user's instruction (`prompt`) and return ONLY the updated `blueprint` JSON object (no markdown fences, no commentary).
 
 STRICT SCHEMA RULES:
-1. Top-level keys MUST be: `schema_version` (integer 1), `kind`, `start_mode` ("template"), `template_id`, `title` (<=120 chars), `summary` (<=2000 chars), `shared` ({`brand`, `footer`}), `theme` ({`palette`, `font`, `radius`} and optionally `custom`), `pages` (1 to 5 pages).
+1. Top-level keys MUST be: `schema_version` (integer 1), `kind`, `start_mode` ("template"), `template_id`, `title` (<=120 chars), `summary` (<=2000 chars), `shared` ({`brand`, `footer`} and optionally `contact`), `theme` ({`palette`, `font`, `radius`} and optionally `custom`), `pages` (1 to 5 pages).
 2. Allowed `theme.palette`: {PALETTES}. When the brief names brand colours (e.g. "สีแดงเลือดหมู", "navy and gold"), ALSO set `theme.custom` to {"accent": "#rrggbb", "background": "#rrggbb", "text": "#rrggbb"}. Text must have at least 4.5:1 contrast with the background, and white or near-white button text must have at least 4.5:1 contrast with the accent. Keep an existing `theme.custom` unless asked to change the colours.
 3. Allowed `theme.font`: {FONTS}. Prefer "noto-sans-thai", "sarabun" or "prompt" for Thai sites.
 4. Allowed `theme.radius`: "soft", "square".
@@ -408,6 +408,7 @@ STRICT SCHEMA RULES:
    - type "faq": variant "default" (each item `title` is a question and `body` its answer)
    - type "map": variant "default" (`body` is the full address; keep `items` empty)
 7. Each section has `id` (UUID), `type`, `variant`, `heading` (<=120 chars), `body` (<=2000 chars), and `items` (0 to 6 items, each `{id, title, body}`).
+   `shared.contact` holds how visitors reach the business: `phone`, `line` (a LINE ID such as "@shop" or a line.me link), `facebook` and `instagram` (https links), `email`, `hours` (opening hours, <=120 chars). Fill in only details the brief or the current draft gives; never invent a phone number, LINE ID, link or address, and keep the draft's details unless the user asks to change them. The site shows them in the footer and as floating LINE and call buttons.
    A section may also have `action`: a button `{"label": "...", "href": "..."}` (label <=40 chars). Give the Home page's first section a button that does the main thing the business wants, such as booking, shopping or asking for a quote. `href` is the `route` of one of the pages in your answer (for example "/booking"), or that route followed by "#s-" and a section `id` to land on that section. Use "tel:" or "mailto:" only with a phone number or email address the brief gives; never invent one. Buttons that point anywhere else are removed.
 8. PRESERVE existing image tags inside `section.body` such as `[Hero Image: ...]` or `[Section Image: ...]` unless the user explicitly asks to remove or replace them.
 9. WIDGET CONVENTIONS:
@@ -686,7 +687,7 @@ SYS;
             'shared' => [
                 'brand' => $nonBlank($candidate['shared']['brand'] ?? null, $fallback['shared']['brand'] ?? 'Brand', 80),
                 'footer' => is_string($candidate['shared']['footer'] ?? null) ? mb_substr($candidate['shared']['footer'], 0, 240) : ($fallback['shared']['footer'] ?? ''),
-            ],
+            ] + array_filter(['contact' => $this->contactDetails($candidate['shared'] ?? [], $fallback['shared'] ?? [])]),
             'theme' => array_filter([
                 'palette' => $palette,
                 'font' => $font,
@@ -695,6 +696,17 @@ SYS;
             ], fn (mixed $value) => $value !== null),
             'pages' => $pages,
         ];
+    }
+
+    /**
+     * The owner's phone, LINE and other details. When the AI leaves them out, the
+     * draft's own details stay, so an AI edit never wipes them; bad fields are dropped.
+     */
+    private function contactDetails(mixed $shared, array $fallback): ?array
+    {
+        $shared = is_array($shared) ? $shared : [];
+
+        return \App\Lab\Builder\SiteContact::clean(array_key_exists('contact', $shared) ? $shared['contact'] : ($fallback['contact'] ?? null));
     }
 
     /**

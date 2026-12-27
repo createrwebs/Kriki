@@ -151,6 +151,35 @@ final class BuilderAiTest extends TestCase
         Http::assertSent(fn (HttpRequest $request) => str_contains($request->body(), '`action`'));
     }
 
+    public function test_an_ai_edit_that_leaves_out_contact_details_keeps_the_owners(): void
+    {
+        $this->enableAi();
+        $draft = $this->companyBlueprint();
+        $draft['shared']['contact'] = ['phone' => '021234567', 'line' => '@mankong'];
+        $answer = $draft;
+        unset($answer['shared']['contact']);
+        $answer['pages'][0]['sections'][0]['heading'] = 'หัวข้อใหม่';
+        $this->fakeAi(json_encode($answer, JSON_UNESCAPED_UNICODE));
+
+        $blueprint = $this->actingAs($this->member)->postJson('/lab/builder/ai-edit', ['prompt' => 'เปลี่ยนหัวข้อหน้าแรก', 'scope' => 'all', 'blueprint' => $draft])
+            ->assertOk()->json('blueprint');
+
+        $this->assertSame('หัวข้อใหม่', $blueprint['pages'][0]['sections'][0]['heading']);
+        $this->assertSame(['phone' => '021234567', 'line' => '@mankong'], $blueprint['shared']['contact']);
+    }
+
+    public function test_bad_contact_details_from_the_ai_are_dropped(): void
+    {
+        $this->enableAi();
+        $answer = $this->companyBlueprint();
+        $answer['shared']['contact'] = ['phone' => '021234567', 'line' => 'https://evil.test', 'whatsapp' => '1'];
+        $this->fakeAi(json_encode($answer, JSON_UNESCAPED_UNICODE));
+
+        $blueprint = $this->plan()->assertOk()->json('blueprint');
+
+        $this->assertSame(['phone' => '021234567'], $blueprint['shared']['contact']);
+    }
+
     private function plan()
     {
         return $this->actingAs($this->member)->postJson('/lab/builder/ai-plan', [

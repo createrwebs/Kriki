@@ -45,7 +45,8 @@ final class BlueprintSchema
             'template_id' => ['required', 'string', Rule::in(array_column($catalog['templates'], 'id'))],
             'title' => ['required', 'string', 'max:120', $meaningfulText],
             'summary' => ['present', 'string', 'max:2000'],
-            'shared' => ['required', 'array:brand,footer'],
+            'shared' => ['required', 'array:brand,footer,contact'],
+            'shared.contact' => ['sometimes', 'array'],
             'shared.brand' => ['required', 'string', 'max:80', $meaningfulText],
             'shared.footer' => ['present', 'string', 'max:240'],
             'theme' => ['required', 'array:palette,font,radius,custom'],
@@ -129,6 +130,11 @@ final class BlueprintSchema
                 $actionPath = 'pages.'.$pageIndex.'.sections.'.$sectionIndex.'.action';
                 if (($problem = SiteLinks::labelProblem($section['action']['label'])) !== null) $errors[$actionPath.'.label'] = $problem;
                 if (($problem = SiteLinks::problem($section['action']['href'], array_keys($routes))) !== null) $errors[$actionPath.'.href'] = $problem;
+            }
+        }
+        if (array_key_exists('contact', $blueprint['shared'])) {
+            foreach (SiteContact::problems($blueprint['shared']['contact']) as $key => $message) {
+                $errors['shared.contact.'.$key] = $message;
             }
         }
         if (isset($blueprint['theme']['custom'])) {

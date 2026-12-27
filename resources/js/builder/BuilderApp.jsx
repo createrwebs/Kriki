@@ -10,7 +10,7 @@ import {
 } from "./blueprint.js";
 import { builderRequest } from "./transport.js";
 import { themeColours } from "./colors.js";
-import { anchorFor, labelProblem, linkProblem } from "./links.js";
+import { anchorFor, contactProblems, labelProblem, linkProblem } from "./links.js";
 import { BlueprintPreview } from "./BlueprintPreview.jsx";
 
 function Field({
@@ -141,6 +141,46 @@ function ActionEditor({ blueprint, section, onChange }) {
         </label>
       ) : null}
       {problem ? <small className="builder-hint" role="alert">{problem}</small> : null}
+    </fieldset>
+  );
+}
+
+const CONTACT_FIELDS = [
+  ["phone", "เบอร์โทร", "081-234-5678"],
+  ["line", "LINE", "@yourshop หรือลิงก์ line.me"],
+  ["facebook", "Facebook", "https://www.facebook.com/yourshop"],
+  ["instagram", "Instagram", "https://www.instagram.com/yourshop"],
+  ["email", "อีเมล", "hello@yourshop.com"],
+  ["hours", "เวลาเปิด", "จันทร์ถึงเสาร์ 9:00 ถึง 18:00"],
+];
+
+/** Phone, LINE and other details shown in the site footer and as floating buttons. */
+function ContactEditor({ contact, onChange }) {
+  const problems = contactProblems(contact);
+  return (
+    <fieldset className="builder-field builder-action">
+      <legend>ช่องทางติดต่อ</legend>
+      {CONTACT_FIELDS.map(([key, label, placeholder]) => (
+        <label key={key} className="builder-field">
+          <span>{label}</span>
+          <input
+            value={contact[key] ?? ""}
+            placeholder={placeholder}
+            aria-invalid={problems[key] ? true : undefined}
+            onChange={(e) => onChange({ [key]: e.target.value })}
+          />
+          {problems[key] ? <small className="builder-hint" role="alert">{problems[key]}</small> : null}
+        </label>
+      ))}
+      <label className="builder-check">
+        <input
+          type="checkbox"
+          checked={contact.float !== false}
+          onChange={(e) => onChange({ float: e.target.checked ? null : false })}
+        />{" "}
+        แสดงปุ่ม LINE และโทรลอยที่มุมจอ
+      </label>
+      <small className="builder-hint">ใส่เฉพาะช่องที่มี ช่องที่เว้นว่างจะไม่แสดงบนเว็บ</small>
     </fieldset>
   );
 }
@@ -1326,6 +1366,10 @@ export function BuilderApp({ bootstrap }) {
                       edit({ type: "update-shared", patch: { footer: v } })
                     }
                     limit={240}
+                  />
+                  <ContactEditor
+                    contact={blueprint.shared.contact ?? {}}
+                    onChange={(patch) => edit({ type: "update-contact", patch })}
                   />
                 </details>
                 <div className="builder-group">

@@ -1,4 +1,4 @@
-import { anchorFor, opensElsewhere, safeHref } from './links.js'
+import { anchorFor, contactLinks, opensElsewhere, safeHref } from './links.js'
 import React from 'react'
 import { themeColours } from './colors.js'
 
@@ -1176,6 +1176,8 @@ function Section({
     )
 }
 
+const CONTACT_LABELS = { phone: 'โทร', line: 'LINE', facebook: 'Facebook', instagram: 'Instagram', email: 'อีเมล' }
+
 /** Code-owned renderer shared by editor preview and exported customer source. */
 export function SitePage({
     blueprint,
@@ -1198,6 +1200,15 @@ export function SitePage({
     const palette = themeColours(blueprint.theme, catalog.palettes)
     const editable = typeof onEdit === 'function'
     const routes = blueprint.pages.map((p) => p.route)
+    const contact = blueprint.shared.contact ?? {}
+    const links = contactLinks(contact)
+    const contactItems = [
+        ['phone', contact.phone, links.phone],
+        ['line', contact.line?.startsWith('@') ? contact.line : 'แอดไลน์', links.line],
+        ['facebook', 'เพจของเรา', links.facebook],
+        ['instagram', 'ติดตามเรา', links.instagram],
+        ['email', contact.email, links.email],
+    ].filter(([, , href]) => href)
     // In the Builder preview a button switches the previewed page instead of leaving the Builder.
     const followLink = onSelectPage
         ? (href) => {
@@ -1249,6 +1260,7 @@ export function SitePage({
                         <a key={p.id} href={p.route} aria-current={p.id === page.id ? 'page' : undefined}>{p.title}</a>
                     ))}
                 </nav>
+                {links.phone ? <a className="bp-header-call" href={links.phone}>โทร {contact.phone}</a> : null}
             </header>
             {blueprint.kind === 'ecommerce' && ! blueprint.pages.some((p) => p.sections.some((x) => x.type === 'products')) ? <p className="bp-notice">Storefront design demo · No cart, checkout or payments connected</p> : null}
             {blueprint.kind === 'blog' ? <p className="bp-notice">Journal design demo · No publishing system connected</p> : null}
@@ -1294,7 +1306,25 @@ export function SitePage({
                 >
                     {blueprint.shared.footer}
                 </span>
+                {contactItems.length || contact.hours ? (
+                    <ul className="bp-contact" aria-label="ช่องทางติดต่อ">
+                        {contactItems.map(([key, label, href]) => (
+                            <li key={key}>
+                                <a href={href} target={opensElsewhere(href) ? '_blank' : undefined} rel={opensElsewhere(href) ? 'noopener noreferrer' : undefined}>
+                                    <span className="bp-contact-kind">{CONTACT_LABELS[key]}</span> {label}
+                                </a>
+                            </li>
+                        ))}
+                        {contact.hours ? <li><span className="bp-contact-kind">เวลาเปิด</span> {contact.hours}</li> : null}
+                    </ul>
+                ) : null}
             </footer>
+            {contact.float !== false && (links.line || links.phone) ? (
+                <div className={`bp-float${onSelectPage || editable ? ' bp-float-inline' : ''}`}>
+                    {links.line ? <a className="bp-float-line" href={links.line} target="_blank" rel="noopener noreferrer" aria-label="แชทกับเราทาง LINE">LINE</a> : null}
+                    {links.phone ? <a className="bp-float-call" href={links.phone} aria-label={`โทร ${contact.phone}`}>โทร</a> : null}
+                </div>
+            ) : null}
         </div>
     )
 }

@@ -33,6 +33,32 @@ final class TemplateCatalog
         return (string) ($ids[0] ?? '');
     }
 
+    /** Kinds a member gets without choosing one, where a brief that plainly asks for a shop moves the plan to the shop kind. */
+    private const GENERIC_KINDS = ['business', 'other'];
+
+    /**
+     * The kind and template an AI plan starts from when the member picked no template. A brief that
+     * fits a template of the chosen kind keeps that kind. Under a generic kind, a brief that fits only
+     * the shop template moves to the online-shop kind, so a shop brief is not left without a shop.
+     *
+     * @return array{0: string, 1: string}
+     */
+    public function suggestPlan(string $kind, string $brief): array
+    {
+        $kinds = collect($this->all()['kinds']);
+        $ids = $kinds->firstWhere('id', $kind)['template_ids'] ?? [];
+        foreach (self::BRIEF_HINTS as $templateId => $pattern) {
+            if (in_array($templateId, $ids, true) && preg_match($pattern, $brief) === 1) return [$kind, $templateId];
+        }
+
+        if (in_array($kind, self::GENERIC_KINDS, true) && preg_match(self::BRIEF_HINTS['storefront-demo'], $brief) === 1) {
+            $shop = $kinds->first(fn (array $k) => in_array('storefront-demo', $k['template_ids'] ?? [], true));
+            if ($shop !== null) return [(string) $shop['id'], 'storefront-demo'];
+        }
+
+        return [$kind, (string) ($ids[0] ?? '')];
+    }
+
     public function blueprint(string $kind, string $templateId, string $title, string $summary = ''): array
     {
         $catalog = $this->all();

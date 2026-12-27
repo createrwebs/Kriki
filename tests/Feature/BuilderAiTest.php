@@ -83,6 +83,29 @@ final class BuilderAiTest extends TestCase
         $this->assertSame('booking-clinic', $catalog->suggest('other', 'Dental clinic with online booking'));
     }
 
+    public function test_a_shop_brief_under_the_default_kind_becomes_an_online_shop(): void
+    {
+        $catalog = new TemplateCatalog;
+
+        $this->assertSame(['ecommerce', 'storefront-demo'], $catalog->suggestPlan('business', 'ร้านขายเสื้อยืดออนไลน์ ลูกค้าหยิบใส่ตะกร้าแล้วจ่ายด้วยพร้อมเพย์'));
+        $this->assertSame(['ecommerce', 'storefront-demo'], $catalog->suggestPlan('other', 'An online store for handmade soap'));
+        $this->assertSame(['business', 'booking-clinic'], $catalog->suggestPlan('business', 'คลินิกจองคิว มีขายสินค้าดูแลฟันด้วย'));
+        $this->assertSame(['business', 'business-studio'], $catalog->suggestPlan('business', 'ร้านกาแฟเล็ก ๆ แนะนำเมนู'));
+        $this->assertSame(['portfolio', 'portfolio-editorial'], $catalog->suggestPlan('portfolio', 'ขายภาพถ่าย'));
+    }
+
+    public function test_the_plan_says_which_kind_it_used(): void
+    {
+        $this->enableAi();
+        $this->fakeAi('not json');
+
+        $this->actingAs($this->member)->postJson('/lab/builder/ai-plan', [
+            'prompt' => 'ร้านขายเสื้อยืดออนไลน์ มีไซส์และสี หยิบใส่ตะกร้าได้', 'kind' => 'business', 'title' => 'ร้านเสื้อ',
+        ]);
+
+        $this->assertAskedWithTemplate('storefront-demo');
+    }
+
     public function test_a_good_ai_answer_uses_credits(): void
     {
         $this->enableAi();

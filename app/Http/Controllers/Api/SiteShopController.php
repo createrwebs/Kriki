@@ -56,6 +56,7 @@ final class SiteShopController extends Controller
             'address' => ['required', 'string', 'max:1000'],
             'note' => ['nullable', 'string', 'max:2000'],
             'website' => ['nullable', 'string', 'max:200'],
+            'code' => ['nullable', 'string', 'max:40'],
         ], [
             'items.required' => 'ตะกร้ายังว่างอยู่',
             'items.min' => 'ตะกร้ายังว่างอยู่',
@@ -79,6 +80,7 @@ final class SiteShopController extends Controller
                 isset($input['note']) ? trim($input['note']) : null,
                 strtolower($input['idempotency_key']),
                 hash_hmac('sha256', (string) $request->ip(), (string) config('app.key')),
+                $input['code'] ?? null,
             );
         } catch (ShopClosed) {
             return response()->json(['message' => 'ร้านปิดรับคำสั่งซื้อชั่วคราว'], 409);
@@ -92,6 +94,24 @@ final class SiteShopController extends Controller
         }
 
         return response()->json(['ok' => true, 'order' => $order->load('items', 'payments')->publicView($project->shopSettingsOrDefault()), 'token' => $token], $isNew ? 201 : 200);
+    }
+
+    /** What the cart costs with a discount code, so the buyer sees the money off before ordering. */
+    public function quote(Request $request, LabProject $project): JsonResponse
+    {
+        $input = $request->validate([
+            'items' => ['required', 'array', 'min:1', 'max:20'],
+            'items.*.product' => ['required', 'integer'],
+            'items.*.qty' => ['required', 'integer', 'min:1', 'max:99'],
+            'code' => ['nullable', 'string', 'max:40'],
+        ], ['items.required' => 'ตะกร้ายังว่างอยู่', 'items.min' => 'ตะกร้ายังว่างอยู่']);
+
+        $quote = $this->orders->quote($project, $input['items'], $input['code'] ?? null);
+
+        return response()->json([
+            'subtotal' => $quote['subtotal'] / 100, 'discount' => $quote['discount'] / 100, 'shipping' => $quote['shipping'] / 100,
+            'total' => $quote['total'] / 100, 'code' => $quote['code'], 'label' => $quote['label'],
+        ]);
     }
 
     public function show(Request $request, LabProject $project, string $number): JsonResponse

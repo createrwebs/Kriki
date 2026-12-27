@@ -26,6 +26,7 @@
         <nav class="mt-5 flex gap-1" aria-label="{{ __('studio.Shop') }}">
             <button type="button" wire:click="$set('tab', 'orders')" class="{{ $tabClass($tab === 'orders') }}">{{ __('studio.Orders') }}</button>
             <button type="button" wire:click="$set('tab', 'products')" class="{{ $tabClass($tab === 'products') }}">{{ __('studio.Products') }}</button>
+            <button type="button" wire:click="$set('tab', 'codes')" class="{{ $tabClass($tab === 'codes') }}">{{ __('studio.Discount codes') }}</button>
             <button type="button" wire:click="$set('tab', 'settings')" class="{{ $tabClass($tab === 'settings') }}">{{ __('studio.Shipping and orders') }}</button>
         </nav>
         @if ($products->where('active', true)->isEmpty())
@@ -93,6 +94,9 @@
                                     @foreach ($order->items as $item)
                                         <li>{{ $item->name }}@if ($item->choice) ({{ $item->choice }})@endif × {{ $item->qty }} <span class="text-krikkit-muted">{{ $baht($item->unit_price_satang * $item->qty) }}</span></li>
                                     @endforeach
+                                    @if ($order->discount_satang > 0)
+                                        <li class="text-krikkit-muted">{{ __('studio.Discount') }} {{ $order->discount_code }} −{{ $baht($order->discount_satang) }}</li>
+                                    @endif
                                     <li class="text-krikkit-muted">{{ __('studio.Shipping') }} {{ $baht($order->shipping_satang) }}</li>
                                 </ul>
                                 <div class="text-sm text-krikkit-fg">
@@ -173,6 +177,84 @@
                             @if ($editingProductId)
                                 <krikkit:button type="button" size="sm" variant="ghost" wire:click="cancelEditProduct">{{ __('studio.Cancel') }}</krikkit:button>
                             @endif
+                        </div>
+                    </form>
+                </section>
+            </div>
+        @elseif ($tab === 'codes')
+            <div class="grid gap-6 lg:grid-cols-2">
+                <section class="rounded-xl border border-krikkit-line p-4">
+                    <h2 class="text-base font-semibold text-krikkit-fg">{{ __('studio.Discount codes') }}</h2>
+                    @if ($codes->isEmpty())
+                        <p class="mt-2 text-[13px] text-krikkit-muted">{{ __('studio.No discount codes yet. Buyers type a code in the cart for money off the goods. Shipping is never discounted.') }}</p>
+                    @else
+                        <ul class="mt-3 flex flex-col divide-y divide-krikkit-line">
+                            @foreach ($codes as $code)
+                                @php
+                                    $tz = $project->bookingSettingsOrDefault()->timezone;
+                                    $state = ! $code->active ? __('studio.Off')
+                                        : ($code->ends_at?->isPast() ? __('studio.Ended')
+                                        : ($code->starts_at?->isFuture() ? __('studio.Not started')
+                                        : ($code->max_uses !== null && $code->used_count >= $code->max_uses ? __('studio.Used up') : null)));
+                                @endphp
+                                <li wire:key="shop-code-{{ $code->id }}" class="flex flex-wrap items-center justify-between gap-2 py-2">
+                                    <div class="min-w-0">
+                                        <p @class(['text-sm text-krikkit-fg', 'opacity-60' => $state !== null])>
+                                            <span class="font-mono font-medium">{{ $code->code }}</span> · {{ $code->label() }}
+                                            @if ($state) <span class="ml-1 text-[11px] text-krikkit-muted">({{ $state }})</span> @endif
+                                        </p>
+                                        <p class="text-[12px] text-krikkit-muted">
+                                            {{ $code->max_uses === null ? __('studio.Used :count times', ['count' => $code->used_count]) : __('studio.Used :count of :max', ['count' => $code->used_count, 'max' => $code->max_uses]) }}
+                                            @if ($code->min_subtotal_satang) · {{ __('studio.From :amount', ['amount' => $baht($code->min_subtotal_satang)]) }} @endif
+                                            @if ($code->starts_at) · {{ __('studio.Starts :date', ['date' => $code->starts_at->setTimezone($tz)->format('j/n/Y')]) }} @endif
+                                            @if ($code->ends_at) · {{ __('studio.Ends :date', ['date' => $code->ends_at->setTimezone($tz)->format('j/n/Y')]) }} @endif
+                                        </p>
+                                    </div>
+                                    <div class="flex gap-1">
+                                        <button type="button" wire:click="toggleCode({{ $code->id }})" class="{{ $small }}">{{ $code->active ? __('studio.Turn off') : __('studio.Turn on') }}</button>
+                                        <button type="button" wire:click="deleteCode({{ $code->id }})" wire:confirm="{{ __('studio.Delete this code? Orders that used it keep their discount.') }}" class="{{ $danger }}">{{ __('studio.Delete') }}</button>
+                                    </div>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
+                </section>
+                <section class="rounded-xl border border-krikkit-line p-4">
+                    <h2 class="text-base font-semibold text-krikkit-fg">{{ __('studio.Add a code') }}</h2>
+                    <form wire:submit="saveCode" class="mt-3 grid gap-3 sm:grid-cols-2">
+                        <krikkit:field :label="__('studio.Code')">
+                            <krikkit:input wire:model="codeForm.code" :placeholder="__('studio.e.g. NEWYEAR10')" :invalid="$errors->has('codeForm.code')" />
+                            @error('codeForm.code') <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror
+                        </krikkit:field>
+                        <krikkit:field :label="__('studio.Kind')">
+                            <select wire:model.live="codeForm.kind" class="h-10 w-full rounded-xl border border-krikkit-line bg-krikkit-surface px-3 text-sm text-krikkit-fg">
+                                <option value="percent">{{ __('studio.Percent off') }}</option>
+                                <option value="amount">{{ __('studio.Baht off') }}</option>
+                            </select>
+                        </krikkit:field>
+                        <krikkit:field :label="($codeForm['kind'] ?? 'percent') === 'percent' ? __('studio.Discount (%)') : __('studio.Discount (baht)')">
+                            <krikkit:input type="number" min="1" :step="($codeForm['kind'] ?? 'percent') === 'percent' ? '1' : '0.01'" wire:model="codeForm.value" :invalid="$errors->has('codeForm.value')" />
+                            @error('codeForm.value') <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror
+                        </krikkit:field>
+                        <krikkit:field :label="__('studio.Minimum spend (baht, optional)')">
+                            <krikkit:input type="number" min="0" step="0.01" wire:model="codeForm.min_subtotal" :invalid="$errors->has('codeForm.min_subtotal')" />
+                            @error('codeForm.min_subtotal') <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror
+                        </krikkit:field>
+                        <krikkit:field :label="__('studio.Use limit (optional)')">
+                            <krikkit:input type="number" min="1" wire:model="codeForm.max_uses" :invalid="$errors->has('codeForm.max_uses')" />
+                            @error('codeForm.max_uses') <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror
+                        </krikkit:field>
+                        <div></div>
+                        <krikkit:field :label="__('studio.Starts (optional)')">
+                            <krikkit:input type="date" wire:model="codeForm.starts_on" :invalid="$errors->has('codeForm.starts_on')" />
+                            @error('codeForm.starts_on') <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror
+                        </krikkit:field>
+                        <krikkit:field :label="__('studio.Last day (optional)')">
+                            <krikkit:input type="date" wire:model="codeForm.ends_on" :invalid="$errors->has('codeForm.ends_on')" />
+                            @error('codeForm.ends_on') <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror
+                        </krikkit:field>
+                        <div class="sm:col-span-2">
+                            <krikkit:button type="submit" size="sm">{{ __('studio.Add code') }}</krikkit:button>
                         </div>
                     </form>
                 </section>

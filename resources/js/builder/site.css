@@ -502,3 +502,7 @@
 .bp-float.bp-float-inline a{pointer-events:auto;width:44px;height:44px;font-size:11px}
 .bp-site .bp-footer{flex-wrap:wrap}
 .bp-site:has(> .bp-float:not(.bp-float-inline)) .bp-footer{padding-bottom:96px}
+.bp-shop-code { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.bp-shop-code input { flex: 1 1 140px; min-width: 0; font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid #17251e28; background: var(--bp-bg); color: var(--bp-text); text-transform: uppercase; }
+.bp-shop-code button { font: inherit; padding: 6px 12px; border-radius: 8px; border: 1px solid #17251e28; background: var(--bp-surface, var(--bp-bg)); color: var(--bp-text); cursor: pointer; }
+.bp-shop-code button:disabled { opacity: .5; cursor: default; }

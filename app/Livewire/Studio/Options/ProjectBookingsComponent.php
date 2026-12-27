@@ -44,6 +44,11 @@ class ProjectBookingsComponent extends Component
     public array $hours = [];
     public array $closureForm = ['date' => '', 'note' => ''];
     public array $settingsForm = [];
+    /** The person being added or edited: name, the services they offer (none = all), and whether they keep their own hours. */
+    public array $staffForm = ['name' => '', 'services' => [], 'own_hours' => false];
+    public ?int $editingStaffId = null;
+    /** @var array<int, list<array{opens_at: string, closes_at: string}>> that person's own hours, ISO weekday => periods */
+    public array $staffHours = [];
 
     public function mount(LabProject $project, PageSeo $seo): void
     {
@@ -55,6 +60,7 @@ class ProjectBookingsComponent extends Component
         $this->loadHours();
         $settings = $project->bookingSettingsOrDefault();
         $this->settingsForm = $settings->only(array_keys(BookingSetting::DEFAULTS));
+        $this->staffHours = array_fill_keys(range(1, 7), []);
         if (! $this->validWeek($this->weekStart)) {
             $this->weekStart = CarbonImmutable::now($settings->timezone)->startOfWeek()->format('Y-m-d');
         }
@@ -183,6 +189,106 @@ class ProjectBookingsComponent extends Component
         $this->hours[$weekday] = array_values($this->hours[$weekday] ?? []);
     }
 
+    public function saveStaff(): void
+    {
+        $this->authorizeOwner($this->project);
+        $this->resetErrorBag();
+        $data = $this->validate([
+            'staffForm.name' => ['required', 'string', 'max:80'],
+            'staffForm.services' => ['array'],
+            'staffForm.services.*' => ['integer', Rule::in($this->project->bookingServices()->pluck('id')->all())],
+            'staffForm.own_hours' => ['boolean'],
+        ], attributes: ['staffForm.name' => __('studio.Name')])['staffForm'];
+        $ownHours = (bool) ($data['own_hours'] ?? false);
+        if ($ownHours && ! $this->checkHours($this->staffHours, 'staffHours')) return;
+
+        DB::transaction(function () use ($data, $ownHours): void {
+            $staff = $this->editingStaffId
+                ? $this->project->bookingStaff()->findOrFail($this->editingStaffId)
+                : $this->project->bookingStaff()->create(['active' => true, 'sort' => (int) $this->project->bookingStaff()->max('sort') + 1, 'name' => trim($data['name'])]);
+            $staff->update(['name' => trim($data['name'])]);
+            $staff->services()->sync(array_map('intval', $data['services'] ?? []));
+            $staff->hours()->delete();
+            if ($ownHours) {
+                foreach ($this->staffHours as $weekday => $periods) {
+                    foreach ($periods as $period) {
+                        $staff->hours()->create(['lab_project_id' => $this->project->id, 'weekday' => (int) $weekday, ...$period]);
+                    }
+                }
+            }
+        });
+        $this->cancelEditStaff();
+    }
+
+    public function editStaff(int $staffId): void
+    {
+        $staff = $this->project->bookingStaff()->findOrFail($staffId);
+        $this->editingStaffId = $staff->id;
+        $this->staffHours = array_fill_keys(range(1, 7), []);
+        foreach ($staff->hours()->orderBy('weekday')->orderBy('opens_at')->get() as $hour) {
+            $this->staffHours[$hour->weekday][] = ['opens_at' => $hour->opensAt(), 'closes_at' => $hour->closesAt()];
+        }
+        $this->staffForm = ['name' => $staff->name, 'services' => $staff->services()->pluck('booking_services.id')->all(), 'own_hours' => $staff->hours()->exists()];
+    }
+
+    public function cancelEditStaff(): void
+    {
+        $this->editingStaffId = null;
+        $this->staffForm = ['name' => '', 'services' => [], 'own_hours' => false];
+        $this->staffHours = array_fill_keys(range(1, 7), []);
+        $this->resetValidation(['staffForm.*', 'staffHours.*']);
+    }
+
+    public function toggleStaff(int $staffId): void
+    {
+        $this->authorizeOwner($this->project);
+        $staff = $this->project->bookingStaff()->findOrFail($staffId);
+        $staff->update(['active' => ! $staff->active]);
+    }
+
+    public function deleteStaff(int $staffId): void
+    {
+        $this->authorizeOwner($this->project);
+        $this->project->bookingStaff()->findOrFail($staffId)->delete();
+    }
+
+    public function addStaffPeriod(int $weekday): void
+    {
+        if ($weekday < 1 || $weekday > 7 || count($this->staffHours[$weekday] ?? []) >= 4) return;
+        $this->staffHours[$weekday][] = ['opens_at' => '09:00', 'closes_at' => '17:00'];
+    }
+
+    public function removeStaffPeriod(int $weekday, int $index): void
+    {
+        unset($this->staffHours[$weekday][$index]);
+        $this->staffHours[$weekday] = array_values($this->staffHours[$weekday] ?? []);
+    }
+
+    /** Checks one week of opening periods and names each problem; true when they are fine. */
+    private function checkHours(array $hours, string $field): bool
+    {
+        $time = ['required', 'date_format:H:i'];
+        $this->validate([$field => ['array'], $field.'.*' => ['array', 'max:4'], $field.'.*.*.opens_at' => $time, $field.'.*.*.closes_at' => $time]);
+        $ok = true;
+        foreach ($hours as $weekday => $periods) {
+            $day = (int) $weekday;
+            if ((string) $day !== (string) $weekday || $day < 1 || $day > 7 || ! is_array($periods)) abort(422);
+            $previousEnd = null;
+            foreach (collect($periods)->sortBy('opens_at')->all() as $index => $period) {
+                if ($period['closes_at'] <= $period['opens_at']) {
+                    $this->addError("$field.$weekday.$index.closes_at", __('studio.Closing time must be after opening time.'));
+                    $ok = false;
+                } elseif ($previousEnd !== null && $period['opens_at'] < $previousEnd) {
+                    $this->addError("$field.$weekday.$index.opens_at", __('studio.Opening periods on one day cannot overlap.'));
+                    $ok = false;
+                }
+                $previousEnd = $period['closes_at'];
+            }
+        }
+
+        return $ok;
+    }
+
     public function saveHours(): void
     {
         $this->authorizeOwner($this->project);
@@ -277,6 +383,7 @@ class ProjectBookingsComponent extends Component
             'today' => CarbonImmutable::now($tz)->format('Y-m-d'),
             'pending' => $this->project->bookings()->where('status', 'pending')->where('starts_at', '>=', now())->count(),
             'services' => $this->project->bookingServices()->get(),
+            'staff' => $this->project->bookingStaff()->with('services:id,name')->withCount('hours')->get(),
             'closures' => $this->project->bookingClosures()->whereDate('date', '>=', CarbonImmutable::now($tz)->format('Y-m-d'))->orderBy('date')->get(),
             'ready' => $this->project->bookingServices()->where('active', true)->exists() && $this->project->bookingHours()->exists(),
             'weekdays' => [1 => __('studio.Monday'), 2 => __('studio.Tuesday'), 3 => __('studio.Wednesday'), 4 => __('studio.Thursday'), 5 => __('studio.Friday'), 6 => __('studio.Saturday'), 7 => __('studio.Sunday')],

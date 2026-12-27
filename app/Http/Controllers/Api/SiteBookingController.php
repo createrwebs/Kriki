@@ -35,11 +35,12 @@ final class SiteBookingController extends Controller
                 'description' => $service->description,
                 'duration_min' => $service->duration_min,
                 'price' => $service->price_satang === null ? null : $service->price_satang / 100,
+                'staff' => $this->calendar->staffFor($project, $service)->map(fn ($person) => ['id' => $person->id, 'name' => $person->name])->values(),
             ])->values(),
             'timezone' => $project->bookingSettingsOrDefault()->timezone,
             'first_date' => $first,
             'last_date' => $last,
-            'open_weekdays' => $project->bookingHours()->distinct()->orderBy('weekday')->pluck('weekday')->map(fn ($day) => (int) $day)->values(),
+            'open_weekdays' => $this->openWeekdays($project),
             'closed_dates' => $project->bookingClosures()->whereDate('date', '>=', $first)->whereDate('date', '<=', $last)->orderBy('date')
                 ->get()->map(fn ($closure) => $closure->date->format('Y-m-d'))->values(),
         ]);
@@ -47,10 +48,11 @@ final class SiteBookingController extends Controller
 
     public function slots(Request $request, LabProject $project): JsonResponse
     {
-        $input = $request->validate(['service' => ['required', 'integer'], 'date' => ['required', 'date_format:Y-m-d']]);
+        $input = $request->validate(['service' => ['required', 'integer'], 'date' => ['required', 'date_format:Y-m-d'], 'staff' => ['nullable', 'integer']]);
         $service = $this->service($project, (int) $input['service']);
+        $staff = $this->staff($project, $service, $input['staff'] ?? null);
 
-        return response()->json(['date' => $input['date'], 'slots' => $this->calendar->slots($project, $service, $input['date'])]);
+        return response()->json(['date' => $input['date'], 'slots' => $this->calendar->slots($project, $service, $input['date'], $staff)]);
     }
 
     public function store(Request $request, LabProject $project): JsonResponse
@@ -63,6 +65,7 @@ final class SiteBookingController extends Controller
             'email' => ['nullable', 'string', 'email', 'max:254'],
             'note' => ['nullable', 'string', 'max:2000'],
             'website' => ['nullable', 'string', 'max:200'],
+            'staff' => ['nullable', 'integer'],
         ], [
             'name.required' => 'กรุณากรอกชื่อ',
             'phone.required' => 'กรุณากรอกเบอร์โทร',
@@ -75,12 +78,13 @@ final class SiteBookingController extends Controller
 
         $service = $this->service($project, (int) $input['service']);
         $start = $this->start($input['start'], $project->bookingSettingsOrDefault()->timezone);
+        $staff = $this->staff($project, $service, $input['staff'] ?? null);
 
         try {
             [$booking, $token] = $this->calendar->book($project, $service, $start, [
                 'name' => trim($input['name']), 'phone' => trim($input['phone']),
                 'email' => $input['email'] ?? null, 'note' => isset($input['note']) ? trim($input['note']) : null,
-            ], hash_hmac('sha256', (string) $request->ip(), (string) config('app.key')));
+            ], hash_hmac('sha256', (string) $request->ip(), (string) config('app.key')), $staff);
         } catch (NotAnOfferedTime) {
             throw ValidationException::withMessages(['start' => 'เวลานี้ไม่เปิดให้จอง กรุณาเลือกเวลาจากรายการ']);
         } catch (SlotTaken) {
@@ -92,6 +96,7 @@ final class SiteBookingController extends Controller
 
         return response()->json(['ok' => true, 'booking' => [
             'service' => $booking->service_name,
+            'staff' => $booking->staff_name,
             'start' => $start->toIso8601String(),
             'status' => $booking->status,
         ]], 201);
@@ -103,6 +108,30 @@ final class SiteBookingController extends Controller
         if (! $service) throw ValidationException::withMessages(['service' => 'บริการนี้ไม่เปิดให้จอง']);
 
         return $service;
+    }
+
+    /** Days anyone takes bookings: the site's own days, plus days an active person works their own hours. */
+    private function openWeekdays(LabProject $project): array
+    {
+        $days = $project->bookingHours()->distinct()->pluck('weekday')->map(fn ($day) => (int) $day)->all();
+        foreach ($project->bookingStaff()->where('active', true)->with('hours:id,booking_staff_id,weekday')->get() as $person) {
+            $days = $person->hours->isEmpty() ? $days : [...$days, ...$person->hours->pluck('weekday')->map(fn ($day) => (int) $day)->all()];
+        }
+        $days = array_values(array_unique($days));
+        sort($days);
+
+        return $days;
+    }
+
+    /** The person the visitor picked, or null for anyone. Someone who does not offer this service is refused. */
+    private function staff(LabProject $project, BookingService $service, mixed $id): ?int
+    {
+        if ($id === null) return null;
+        if (! $this->calendar->staffFor($project, $service)->contains('id', (int) $id)) {
+            throw ValidationException::withMessages(['staff' => 'ผู้ให้บริการคนนี้ไม่รับบริการนี้ กรุณาเลือกใหม่']);
+        }
+
+        return (int) $id;
     }
 
     /** "2026-12-28T10:00" means 10:00 in the site's time zone; a full time with an offset is taken as given. */

@@ -5,6 +5,8 @@ namespace App\Lab\Booking;
 use App\Models\Booking;
 use App\Models\BookingService;
 use App\Models\BookingSetting;
+use App\Models\BookingStaff;
+use Illuminate\Support\Collection;
 use App\Models\LabProject;
 use Carbon\CarbonImmutable;
 use App\Mail\BookingNoticeMail;
@@ -26,9 +28,26 @@ final class BookingCalendar
      *
      * @return list<array{time: string, start: string, left: int}>
      */
-    public function slots(LabProject $project, BookingService $service, string $date): array
+    public function slots(LabProject $project, BookingService $service, string $date, ?int $staffId = null): array
     {
-        return array_values(array_filter($this->grid($project, $service, $date), fn (array $slot) => $slot['left'] > 0));
+        return array_values(array_filter($this->grid($project, $service, $date, null, $staffId), fn (array $slot) => $slot['left'] > 0));
+    }
+
+    /**
+     * The people a visitor may pick for this service. Empty when the site does not list
+     * staff, in which case the site's own hours and places are used as before.
+     *
+     * @return Collection<int, BookingStaff>
+     */
+    public function staffFor(LabProject $project, BookingService $service): Collection
+    {
+        return $project->bookingStaff()->where('active', true)->with('services:id')->get()
+            ->filter(fn (BookingStaff $staff) => $staff->offers($service))->values();
+    }
+
+    public function usesStaff(LabProject $project): bool
+    {
+        return $project->bookingStaff()->where('active', true)->exists();
     }
 
     /** The first and last dates a visitor may pick, in the site's time zone. */
@@ -50,7 +69,7 @@ final class BookingCalendar
      * @throws NotAnOfferedTime when $start is not one of the times this service offers that day
      * @throws SlotTaken when that time has no place left
      */
-    public function book(LabProject $project, BookingService $service, CarbonImmutable $start, array $customer, ?string $ipHash = null): array
+    public function book(LabProject $project, BookingService $service, CarbonImmutable $start, array $customer, ?string $ipHash = null, ?int $staffId = null): array
     {
         if ($service->lab_project_id !== $project->id || ! $service->active) {
             throw new InvalidArgumentException('This service cannot be booked on this site.');
@@ -58,18 +77,21 @@ final class BookingCalendar
 
         $settings = $project->bookingSettings ?? $project->bookingSettings()->firstOrCreate([], BookingSetting::DEFAULTS);
 
-        return DB::transaction(function () use ($project, $service, $start, $customer, $ipHash, $settings): array {
+        return DB::transaction(function () use ($project, $service, $start, $customer, $ipHash, $settings, $staffId): array {
             BookingSetting::query()->whereKey($settings->id)->lockForUpdate()->first();
             $project->unsetRelation('bookingSettings');
 
             $local = $start->setTimezone($project->bookingSettingsOrDefault()->timezone);
-            $slot = collect($this->grid($project, $service, $local->format('Y-m-d')))->firstWhere('start', $local->toIso8601String());
+            $slot = collect($this->grid($project, $service, $local->format('Y-m-d'), null, $staffId))->firstWhere('start', $local->toIso8601String());
             if ($slot === null) throw new NotAnOfferedTime;
             if ($slot['left'] < 1) throw new SlotTaken;
+            $staff = isset($slot['staff']) ? $this->pickStaff($project, $slot['staff'], $local) : null;
 
             $booking = $project->bookings()->create([
                 'booking_service_id' => $service->id,
+                'booking_staff_id' => $staff?->id,
                 'service_name' => $service->name,
+                'staff_name' => $staff?->name,
                 'starts_at' => $local->utc(),
                 'ends_at' => $local->addMinutes($service->duration_min)->utc(),
                 'customer_name' => $customer['name'],
@@ -157,7 +179,7 @@ final class BookingCalendar
             BookingSetting::query()->whereKey($settings->id)->lockForUpdate()->first();
             $project->unsetRelation('bookingSettings');
             $local = $start->setTimezone($project->bookingSettingsOrDefault()->timezone);
-            $slot = collect($this->grid($project, $service, $local->format('Y-m-d'), $booking->id))->firstWhere('start', $local->toIso8601String());
+            $slot = collect($this->grid($project, $service, $local->format('Y-m-d'), $booking->id, $booking->booking_staff_id))->firstWhere('start', $local->toIso8601String());
             if ($slot === null) throw new NotAnOfferedTime;
             if ($slot['left'] < 1) throw new SlotTaken;
             $booking->update([
@@ -177,7 +199,7 @@ final class BookingCalendar
     {
         if ($booking->service === null) return [];
 
-        return array_values(array_filter($this->grid($booking->project, $booking->service, $date, $booking->id), fn (array $slot) => $slot['left'] > 0));
+        return array_values(array_filter($this->grid($booking->project, $booking->service, $date, $booking->id, $booking->booking_staff_id), fn (array $slot) => $slot['left'] > 0));
     }
 
     /**
@@ -223,8 +245,24 @@ final class BookingCalendar
         return hash('sha256', $token);
     }
 
-    /** Every start time the hours allow that day, with how many places are left at each (0 when full). */
-    private function grid(LabProject $project, BookingService $service, string $date, ?int $ignoreBookingId = null): array
+    /** Of the people free at a time, the one with the fewest bookings that day, so work spreads evenly. */
+    private function pickStaff(LabProject $project, array $freeIds, CarbonImmutable $local): BookingStaff
+    {
+        $day = $local->startOfDay();
+        $counts = Booking::query()->whereIn('booking_staff_id', $freeIds)->holding()
+            ->where('starts_at', '>=', $day->utc())->where('starts_at', '<', $day->addDay()->utc())
+            ->selectRaw('booking_staff_id, count(*) as n')->groupBy('booking_staff_id')->pluck('n', 'booking_staff_id');
+        $id = collect($freeIds)->sortBy(fn (int $id) => [(int) ($counts[$id] ?? 0), array_search($id, $freeIds, true)])->first();
+
+        return $project->bookingStaff()->whereKey($id)->firstOrFail();
+    }
+
+    /**
+     * Every start time the hours allow that day, with how many places are left at each (0 when full).
+     * When the site lists staff, each person keeps their own calendar and hours, and each time also
+     * says which people are free then.
+     */
+    private function grid(LabProject $project, BookingService $service, string $date, ?int $ignoreBookingId = null, ?int $staffId = null): array
     {
         $settings = $project->bookingSettingsOrDefault();
         $tz = $settings->timezone;
@@ -236,33 +274,68 @@ final class BookingCalendar
         if ($date < $first || $date > $last) return [];
         if ($project->bookingClosures()->whereDate('date', $date)->exists()) return [];
 
-        $hours = $project->bookingHours()->where('weekday', $day->isoWeekday())->orderBy('opens_at')->get();
-        if ($hours->isEmpty()) return [];
-
         $earliest = CarbonImmutable::now()->addMinutes($settings->min_notice_min);
-        $taken = Booking::query()
+        $holding = fn () => Booking::query()
             ->where('lab_project_id', $project->id)
             ->holding()
-            ->when(! $settings->shared_schedule, fn ($query) => $query->where('booking_service_id', $service->id))
             ->when($ignoreBookingId !== null, fn ($query) => $query->whereKeyNot($ignoreBookingId))
             ->where('starts_at', '<', $day->addDay()->utc())
-            ->where('ends_at', '>', $day->utc())
-            ->get(['starts_at', 'ends_at']);
+            ->where('ends_at', '>', $day->utc());
 
-        $step = max(5, $settings->slot_interval_min);
-        $slots = [];
-        foreach ($hours as $hour) {
-            $opens = CarbonImmutable::createFromFormat('!Y-m-d H:i', $date.' '.$hour->opensAt(), $tz);
-            $closes = CarbonImmutable::createFromFormat('!Y-m-d H:i', $date.' '.$hour->closesAt(), $tz);
-            for ($at = $opens; $at->addMinutes($service->duration_min) <= $closes; $at = $at->addMinutes($step)) {
-                if ($at < $earliest) continue;
-                $ends = $at->addMinutes($service->duration_min);
+        if (! $this->usesStaff($project)) {
+            $hours = $project->bookingHours()->where('weekday', $day->isoWeekday())->orderBy('opens_at')->get();
+            $taken = $holding()->when(! $settings->shared_schedule, fn ($query) => $query->where('booking_service_id', $service->id))->get(['starts_at', 'ends_at']);
+            $slots = [];
+            foreach ($this->times($hours, $date, $tz, $service, $settings, $earliest) as [$at, $ends]) {
                 $used = $taken->filter(fn (Booking $b) => $b->starts_at < $ends && $b->ends_at > $at)->count();
                 $slots[$at->format('H:i')] = ['time' => $at->format('H:i'), 'start' => $at->toIso8601String(), 'left' => max(0, $service->capacity - $used)];
+            }
+            ksort($slots);
+
+            return array_values($slots);
+        }
+
+        $people = $this->staffFor($project, $service);
+        if ($staffId !== null) $people = $people->where('id', $staffId)->values();
+        if ($people->isEmpty()) return [];
+
+        $siteHours = $project->bookingHours()->where('weekday', $day->isoWeekday())->orderBy('opens_at')->get();
+        $taken = $holding()->whereIn('booking_staff_id', $people->modelKeys())->get(['booking_staff_id', 'starts_at', 'ends_at'])->groupBy('booking_staff_id');
+        $slots = [];
+        foreach ($people as $person) {
+            $hours = $person->hours()->exists()
+                ? $person->hours()->where('weekday', $day->isoWeekday())->orderBy('opens_at')->get()
+                : $siteHours;
+            $theirs = $taken->get($person->id, collect());
+            foreach ($this->times($hours, $date, $tz, $service, $settings, $earliest) as [$at, $ends]) {
+                $key = $at->format('H:i');
+                $slots[$key] ??= ['time' => $key, 'start' => $at->toIso8601String(), 'left' => 0, 'staff' => []];
+                $left = max(0, $service->capacity - $theirs->filter(fn (Booking $b) => $b->starts_at < $ends && $b->ends_at > $at)->count());
+                if ($left > 0) {
+                    $slots[$key]['left'] += $left;
+                    $slots[$key]['staff'][] = $person->id;
+                }
             }
         }
         ksort($slots);
 
         return array_values($slots);
+    }
+
+    /** @return list<array{0: CarbonImmutable, 1: CarbonImmutable}> start and end of each time the hours allow */
+    private function times($hours, string $date, string $tz, BookingService $service, BookingSetting $settings, CarbonImmutable $earliest): array
+    {
+        $step = max(5, $settings->slot_interval_min);
+        $times = [];
+        foreach ($hours as $hour) {
+            $opens = CarbonImmutable::createFromFormat('!Y-m-d H:i', $date.' '.$hour->opensAt(), $tz);
+            $closes = CarbonImmutable::createFromFormat('!Y-m-d H:i', $date.' '.$hour->closesAt(), $tz);
+            for ($at = $opens; $at->addMinutes($service->duration_min) <= $closes; $at = $at->addMinutes($step)) {
+                if ($at < $earliest) continue;
+                $times[] = [$at, $at->addMinutes($service->duration_min)];
+            }
+        }
+
+        return $times;
     }
 }

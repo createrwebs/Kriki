@@ -56,7 +56,7 @@
                                     <li wire:key="booking-{{ $booking->id }}" class="flex flex-wrap items-start justify-between gap-2 py-2">
                                         <div class="min-w-0">
                                             <p @class(['text-sm text-krikkit-fg', 'line-through opacity-60' => $booking->status === 'cancelled'])>
-                                                <strong>{{ $localStart->format('H:i') }}</strong> {{ $booking->service_name }} · {{ $booking->customer_name }}
+                                                <strong>{{ $localStart->format('H:i') }}</strong> {{ $booking->service_name }}@if ($booking->staff_name) ({{ $booking->staff_name }})@endif · {{ $booking->customer_name }}
                                                 <span class="ml-1 rounded-full bg-krikkit-soft px-2 py-0.5 text-[11px] text-krikkit-fg">{{ $statusLabel[$booking->status] ?? $booking->status }}</span>
                                             </p>
                                             <p class="text-[12px] text-krikkit-muted">
@@ -218,6 +218,86 @@
                         <krikkit:button type="submit" size="sm" variant="outline">{{ __('studio.Close this day') }}</krikkit:button>
                     </form>
                     @error('closureForm.date') <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror
+                </section>
+
+                <section class="rounded-xl border border-krikkit-line p-4 lg:col-span-2">
+                    <h2 class="text-base font-semibold text-krikkit-fg">{{ __('studio.Staff') }}</h2>
+                    <p class="mt-1 text-[13px] text-krikkit-muted">{{ __('studio.Add the dentists, stylists or therapists customers can choose. Each keeps their own calendar. Leave this empty if everyone shares one calendar.') }}</p>
+                    @if ($staff->isNotEmpty())
+                        <ul class="mt-3 flex flex-col divide-y divide-krikkit-line">
+                            @foreach ($staff as $person)
+                                <li wire:key="booking-staff-{{ $person->id }}" class="flex flex-wrap items-center justify-between gap-2 py-2">
+                                    <div class="min-w-0">
+                                        <p @class(['text-sm text-krikkit-fg', 'opacity-60' => ! $person->active])>
+                                            <strong>{{ $person->name }}</strong>
+                                            @unless ($person->active) <span class="ml-1 text-[12px] text-krikkit-muted">{{ __('studio.Not taking bookings') }}</span> @endunless
+                                        </p>
+                                        <p class="text-[12px] text-krikkit-muted">
+                                            {{ $person->services->isEmpty() ? __('studio.Every service') : $person->services->pluck('name')->join(', ') }}
+                                            · {{ $person->hours_count > 0 ? __('studio.Own hours') : __('studio.Site hours') }}
+                                        </p>
+                                    </div>
+                                    <div class="flex flex-wrap gap-1">
+                                        <button type="button" wire:click="editStaff({{ $person->id }})" class="{{ $small }}">{{ __('studio.Edit') }}</button>
+                                        <button type="button" wire:click="toggleStaff({{ $person->id }})" class="{{ $small }}">{{ $person->active ? __('studio.Stop taking bookings') : __('studio.Take bookings') }}</button>
+                                        <button type="button" wire:click="deleteStaff({{ $person->id }})" wire:confirm="{{ __('studio.Remove this person? Their bookings stay on the schedule.') }}" class="cursor-pointer rounded-lg px-2.5 py-1.5 text-[13px] text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40">{{ __('studio.Delete') }}</button>
+                                    </div>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
+                    <form wire:submit="saveStaff" class="mt-3 flex flex-col gap-3 rounded-lg bg-krikkit-soft/40 p-3">
+                        <krikkit:field :label="__('studio.Name')">
+                            <krikkit:input wire:model="staffForm.name" maxlength="80" :invalid="$errors->has('staffForm.name')" />
+                            @error('staffForm.name') <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror
+                        </krikkit:field>
+                        @if ($services->isNotEmpty())
+                            <fieldset>
+                                <legend class="text-[13px] font-medium text-krikkit-fg">{{ __('studio.Services they offer (none ticked means all)') }}</legend>
+                                <div class="mt-1 flex flex-wrap gap-3">
+                                    @foreach ($services as $service)
+                                        <label class="inline-flex items-center gap-1.5 text-sm text-krikkit-fg" wire:key="staff-service-{{ $service->id }}">
+                                            <input type="checkbox" value="{{ $service->id }}" wire:model="staffForm.services"> {{ $service->name }}
+                                        </label>
+                                    @endforeach
+                                </div>
+                            </fieldset>
+                        @endif
+                        <label class="inline-flex items-center gap-2 text-sm text-krikkit-fg">
+                            <input type="checkbox" wire:model.live="staffForm.own_hours"> {{ __('studio.Works different hours from the site') }}
+                        </label>
+                        @if ($staffForm['own_hours'] ?? false)
+                            <div class="flex flex-col gap-2">
+                                @foreach ($weekdays as $weekday => $dayName)
+                                    <div wire:key="staff-hours-{{ $weekday }}" class="flex flex-wrap items-center gap-2">
+                                        <span class="w-20 text-sm text-krikkit-fg">{{ $dayName }}</span>
+                                        @forelse ($staffHours[$weekday] ?? [] as $index => $period)
+                                            <span class="inline-flex items-center gap-1" wire:key="staff-hours-{{ $weekday }}-{{ $index }}">
+                                                <input type="time" wire:model="staffHours.{{ $weekday }}.{{ $index }}.opens_at" class="h-9 rounded-lg border border-krikkit-line bg-krikkit-surface px-2 text-sm text-krikkit-fg" aria-label="{{ __('studio.Opens') }}">
+                                                <span class="text-krikkit-muted">–</span>
+                                                <input type="time" wire:model="staffHours.{{ $weekday }}.{{ $index }}.closes_at" class="h-9 rounded-lg border border-krikkit-line bg-krikkit-surface px-2 text-sm text-krikkit-fg" aria-label="{{ __('studio.Closes') }}">
+                                                <button type="button" wire:click="removeStaffPeriod({{ $weekday }}, {{ $index }})" class="{{ $small }}" aria-label="{{ __('studio.Remove') }}">✕</button>
+                                            </span>
+                                        @empty
+                                            <span class="text-[13px] text-krikkit-muted">{{ __('studio.Off') }}</span>
+                                        @endforelse
+                                        @if (count($staffHours[$weekday] ?? []) < 4)
+                                            <button type="button" wire:click="addStaffPeriod({{ $weekday }})" class="{{ $small }}">+ {{ __('studio.Add hours') }}</button>
+                                        @endif
+                                    </div>
+                                    @foreach ($errors->get('staffHours.'.$weekday.'.*') as $messages)
+                                        <krikkit:field.error>{{ $messages[0] }}</krikkit:field.error>
+                                    @endforeach
+                                @endforeach
+                            </div>
+                        @endif
+                        <div class="flex items-end gap-2">
+                            <krikkit:button type="submit" size="sm">{{ $editingStaffId ? __('studio.Save person') : __('studio.Add person') }}</krikkit:button>
+                            @if ($editingStaffId)
+                                <krikkit:button type="button" size="sm" variant="ghost" wire:click="cancelEditStaff">{{ __('studio.Cancel') }}</krikkit:button>
+                            @endif
+                        </div>
+                    </form>
                 </section>
 
                 <section class="rounded-xl border border-krikkit-line p-4 lg:col-span-2">

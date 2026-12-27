@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 
 /** One opening period on one weekday (ISO: 1 = Monday ... 7 = Sunday), in the site's own time zone. A day can have several. */
-#[Fillable(['weekday', 'opens_at', 'closes_at'])]
+#[Fillable(['lab_project_id', 'weekday', 'opens_at', 'closes_at'])]
 class BookingHour extends Model
 {
     protected function casts(): array

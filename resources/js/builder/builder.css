@@ -853,3 +853,32 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .builder-action { border: 1px solid rgba(0,0,0,.12); border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
 .builder-action legend { font-size: 12px; font-weight: 600; padding: 0 4px; }
 .builder-action [role="alert"] { color: #a12a2a; }
+.builder-template-thumb {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 230px;
+  overflow: hidden;
+  border-radius: 6px;
+  border: 1px solid #dbe3dd;
+  background: #f4f6f5;
+}
+.builder-template-thumb-page {
+  position: absolute;
+  top: 0;
+  left: 0;
+  /* Drawn at desktop width, then shrunk to fill the card exactly. */
+  width: calc(100% / 0.32);
+  transform: scale(0.32);
+  transform-origin: top left;
+  pointer-events: none;
+}
+.builder-template-thumb-page .bp-site {
+  font-size: 16px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.builder-template-thumb-page .bp-float {
+  display: none;
+}

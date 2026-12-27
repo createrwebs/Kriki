@@ -101,7 +101,8 @@ export function createBlueprint(
       brand: Array.from(title).slice(0, 80).join(""),
       footer: "ข้อมูลและเนื้อหาตัวอย่างสมมติ",
     },
-    theme: { palette: "forest", font: "sans", radius: "soft" },
+    // A template brings its own look; the older templates keep the classic one.
+    theme: template.theme ? { ...template.theme } : { palette: "forest", font: "sans", radius: "soft" },
     pages: template.pages.map((page) => ({
       id: idFactory(),
       title: page.title,
@@ -225,9 +226,9 @@ export function validateBlueprint(blueprint, catalog) {
   if (
     object(
       blueprint.theme,
-      Object.hasOwn(blueprint.theme ?? {}, "custom")
-        ? ["palette", "font", "radius", "custom"]
-        : ["palette", "font", "radius"],
+      ["palette", "font", "radius"]
+        .concat(Object.hasOwn(blueprint.theme ?? {}, "custom") ? ["custom"] : [])
+        .concat(Object.hasOwn(blueprint.theme ?? {}, "style") ? ["style"] : []),
       "theme",
     )
   ) {
@@ -240,6 +241,7 @@ export function validateBlueprint(blueprint, catalog) {
       palette: catalog.palettes,
       font: catalog.fonts,
       radius: catalog.radii,
+      ...(Object.hasOwn(blueprint.theme, "style") ? { style: catalog.styles ?? {} } : {}),
     }))
       if (
         typeof blueprint.theme[key] !== "string" ||
@@ -371,7 +373,7 @@ export function editBlueprint(blueprint, operation) {
       patch(next, operation.patch, ["title", "summary"]);
       break;
     case "update-theme":
-      patch(next.theme, operation.patch, ["palette", "font", "radius", "custom"]);
+      patch(next.theme, operation.patch, ["palette", "font", "radius", "custom", "style"]);
       // Choosing a ready-made palette or switching brand colours off removes the custom set.
       if (next.theme.custom === null) delete next.theme.custom;
       break;

@@ -7,6 +7,8 @@
     <meta name="robots" content="noindex, nofollow">
     <title>Design workspace · Krikkit</title>
     <x-layouts.partials.fonts />
+    {{-- Fonts the site styles and typography choices use, so the preview looks like the published site. --}}
+    <link href="https://fonts.bunny.net/css?family=prompt:400,500,600,700|sarabun:400,500,600,700|noto-serif-thai:400,500,600,700|kanit:300,400,500,600,700|ibm-plex-sans-thai:400,500,600,700&display=swap" rel="stylesheet">
     @vite('resources/js/builder/builder.jsx')
 </head>
 <body>

@@ -440,7 +440,7 @@ test("real preview escapes model-looking text and renders every page without exe
       overview: true,
     }),
   );
-  assert.equal((html.match(/class="bp-site"/g) || []).length, 5);
+  assert.equal((html.match(/class="bp-site bp-style-classic"/g) || []).length, 5);
   assert.ok(html.includes("&lt;img src=x onerror=alert(1)&gt;"));
   assert.ok(
     !html.includes("<img") &&

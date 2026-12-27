@@ -394,17 +394,20 @@ You are an expert Thai & English Website Blueprint Architect for CreateAI Builde
 Your job is to modify the provided website `blueprint` JSON according to the user's instruction (`prompt`) and return ONLY the updated `blueprint` JSON object (no markdown fences, no commentary).
 
 STRICT SCHEMA RULES:
-1. Top-level keys MUST be: `schema_version` (integer 1), `kind`, `start_mode` ("template"), `template_id`, `title` (<=120 chars), `summary` (<=2000 chars), `shared` ({`brand`, `footer`} and optionally `contact`), `theme` ({`palette`, `font`, `radius`} and optionally `custom`), `pages` (1 to 5 pages).
+1. Top-level keys MUST be: `schema_version` (integer 1), `kind`, `start_mode` ("template"), `template_id`, `title` (<=120 chars), `summary` (<=2000 chars), `shared` ({`brand`, `footer`} and optionally `contact`), `theme` ({`palette`, `font`, `radius`} and optionally `custom` and `style`), `pages` (1 to 5 pages).
 2. Allowed `theme.palette`: {PALETTES}. When the brief names brand colours (e.g. "สีแดงเลือดหมู", "navy and gold"), ALSO set `theme.custom` to {"accent": "#rrggbb", "background": "#rrggbb", "text": "#rrggbb"}. Text must have at least 4.5:1 contrast with the background, and white or near-white button text must have at least 4.5:1 contrast with the accent. Keep an existing `theme.custom` unless asked to change the colours.
 3. Allowed `theme.font`: {FONTS}. Prefer "noto-sans-thai", "sarabun" or "prompt" for Thai sites.
-4. Allowed `theme.radius`: "soft", "square".
+4. Allowed `theme.radius`: "soft", "square". Allowed `theme.style`: "classic", "fresh" (clinics, beauty), "luxe" (villas, hotels), "bold" (home services, trades), "corporate" (companies, agencies). Keep the style the draft already has unless asked to change the look.
 5. `pages[0].route` MUST be "/". Other pages must have unique lowercase routes like "/services", "/products", "/about", "/contact", "/news". These routes are reserved and MUST NOT be used: /lab, /api, /login, /logout, /register, /dashboard, /settings, /projects, /assets, /build, /storage, /oauth. Use "/portfolio" or "/works" for a projects or portfolio page.
 6. Each page has `sections` (1 to 12 sections). Allowed `section.type` and `section.variant`:
-   - type "hero": variant "split" or "centered"
-   - type "feature-grid": variant "default"
-   - type "cards": variant "default"
+   - type "hero": variant "split", "centered", "image" (a full-width picture behind the heading; on a styled site use it for the first section of the home page) or "banner" (a short page header with the page's name; use it as the first section of the other pages)
+   - type "feature-grid": variant "default" or "icons" (each item gets an icon picked from its words)
+   - type "cards": variant "default" or "photo" (each item `body` is its text followed by "[Section Image: https://images.unsplash.com/...]")
    - type "text": variant "default"
-   - type "cta": variant "default"
+   - type "cta": variant "default" or "image" (a banner beside a picture)
+   - type "stats": variant "default" (each item `title` is a short number like "1,500+" and `body` what it counts)
+   - type "steps": variant "default" (each item is one step: `title` its name, `body` one sentence)
+   - type "logos": variant "default" (each item `title` is a partner, client or brand name; keep `body` empty and never invent real company names)
    - type "booking": variant "default" (a live booking widget; keep `items` empty)
    - type "products": variant "default" (a live product list with cart and checkout; keep `items` empty)
    - type "gallery": variant "default" (pictures; each item `title` is a caption and `body` is "[Section Image: https://images.unsplash.com/...]")
@@ -703,6 +706,10 @@ SYS;
                 'font' => $font,
                 'radius' => $radius,
                 'custom' => $this->customColours($candidate['theme'] ?? [], $fallback['theme'] ?? []),
+                // The look of the template the plan started from stays unless the AI picks another real one.
+                'style' => isset($candidate['theme']['style']) && is_string($candidate['theme']['style']) && isset($catalog['styles'][$candidate['theme']['style']])
+                    ? $candidate['theme']['style']
+                    : (isset($fallback['theme']['style']) && isset($catalog['styles'][$fallback['theme']['style']]) ? $fallback['theme']['style'] : null),
             ], fn (mixed $value) => $value !== null),
             'pages' => $pages,
         ];

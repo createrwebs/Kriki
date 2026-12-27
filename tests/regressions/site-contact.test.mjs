@@ -62,3 +62,15 @@ test("a site without contact details shows none", async () => {
   const html = renderToStaticMarkup(createElement(SitePage, { blueprint: bp, catalog, page: bp.pages[0] }));
   assert.doesNotMatch(html, /bp-contact|bp-float|bp-header-call/);
 });
+
+test("a page description can be set, is limited to 160 characters and cleared", () => {
+  let bp = shop();
+  const page = bp.pages[1];
+  bp = editBlueprint(bp, { type: "update-page", pageId: page.id, patch: { description: "เสื้อยืดคอตตอนทุกไซซ์" } });
+  assert.equal(bp.pages[1].description, "เสื้อยืดคอตตอนทุกไซซ์");
+  assert.deepEqual(validateBlueprint(bp, catalog), {});
+  const long = editBlueprint(bp, { type: "update-page", pageId: page.id, patch: { description: "ก".repeat(161) } });
+  assert.ok(validateBlueprint(long, catalog)["pages.1.description"]);
+  bp = editBlueprint(bp, { type: "update-page", pageId: page.id, patch: { description: "" } });
+  assert.equal(Object.hasOwn(bp.pages[1], "description"), false);
+});

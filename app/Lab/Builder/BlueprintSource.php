@@ -38,6 +38,7 @@ final class BlueprintSource
             'src/krikkit-site/catalog.json' => $this->json($catalog),
             'src/krikkit-site/integration-plan.json' => $this->json($integrationPlan),
             'src/krikkit-site/source-manifest.json' => $this->json($manifest),
+            'public/seo.json' => $this->json(\App\Lab\Publish\SiteSeo::fromBlueprint($blueprint)),
             'src/krikkit-site/endpoints.json' => $this->json(array_replace(SiteEndpoints::EMPTY, array_intersect_key($endpoints ?? [], SiteEndpoints::EMPTY))),
         ];
 

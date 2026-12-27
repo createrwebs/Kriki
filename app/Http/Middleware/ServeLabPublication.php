@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Lab\Publish\LabPublishConfig;
 use App\Lab\Publish\PublishHost;
+use App\Lab\Publish\SiteSeo;
 use App\Models\LabPublication;
 use App\Support\DevTunnel;
 use Closure;
@@ -97,10 +98,22 @@ final class ServeLabPublication
         if ($relative === '' || $relative === '/') {
             $relative = 'index.html';
         }
+        $seo = $this->seo($rootReal);
+        $origin = $request->getSchemeAndHttpHost();
 
         $served = $this->fileUnderRoot($rootReal, $relative);
         if ($served !== null) {
-            return $this->fileResponse($served, $relative === 'index.html');
+            return $relative === 'index.html' && $seo !== null
+                ? $this->pageResponse($served, $seo, '/', $origin)
+                : $this->fileResponse($served, $relative === 'index.html');
+        }
+
+        // Builder sites get a sitemap and robots.txt made from their own pages.
+        if ($seo !== null && $relative === 'sitemap.xml') {
+            return response(SiteSeo::sitemap($seo, $origin), 200, ['Content-Type' => 'application/xml; charset=UTF-8', 'X-Content-Type-Options' => 'nosniff']);
+        }
+        if ($seo !== null && $relative === 'robots.txt') {
+            return response(SiteSeo::robots($origin), 200, ['Content-Type' => 'text/plain; charset=UTF-8', 'X-Content-Type-Options' => 'nosniff']);
         }
 
         if ($this->looksLikeAsset($relative)) {
@@ -112,7 +125,32 @@ final class ServeLabPublication
             abort(404);
         }
 
-        return $this->fileResponse($index, true);
+        return $seo !== null
+            ? $this->pageResponse($index, $seo, '/'.$relative, $origin)
+            : $this->fileResponse($index, true);
+    }
+
+    /** The site's seo.json, written by the Builder; null for other kinds of site. */
+    private function seo(string $rootReal): ?array
+    {
+        $path = $rootReal.DIRECTORY_SEPARATOR.'seo.json';
+        if (! is_file($path) || filesize($path) > 256 * 1024) {
+            return null;
+        }
+        $seo = json_decode((string) file_get_contents($path), true);
+
+        return is_array($seo) && is_array($seo['pages'] ?? null) ? $seo : null;
+    }
+
+    private function pageResponse(string $index, array $seo, string $path, string $origin): Response
+    {
+        [$html, $status] = SiteSeo::page((string) file_get_contents($index), $seo, $path, $origin);
+
+        return response($html, $status, [
+            'Content-Type' => 'text/html; charset=UTF-8',
+            'Cache-Control' => 'no-cache, must-revalidate',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     private function fileUnderRoot(string $rootReal, string $relative): ?string

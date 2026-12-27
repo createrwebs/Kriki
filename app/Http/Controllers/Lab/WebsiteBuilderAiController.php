@@ -408,6 +408,7 @@ STRICT SCHEMA RULES:
    - type "faq": variant "default" (each item `title` is a question and `body` its answer)
    - type "map": variant "default" (`body` is the full address; keep `items` empty)
 7. Each section has `id` (UUID), `type`, `variant`, `heading` (<=120 chars), `body` (<=2000 chars), and `items` (0 to 6 items, each `{id, title, body}`).
+   A page may also have `description` (<=160 chars): one or two plain sentences that Google and LINE or Facebook link previews show for that page. Write it for people searching, in the site's language, and name what the page offers and where.
    `shared.contact` holds how visitors reach the business: `phone`, `line` (a LINE ID such as "@shop" or a line.me link), `facebook` and `instagram` (https links), `email`, `hours` (opening hours, <=120 chars). Fill in only details the brief or the current draft gives; never invent a phone number, LINE ID, link or address, and keep the draft's details unless the user asks to change them. The site shows them in the footer and as floating LINE and call buttons.
    A section may also have `action`: a button `{"label": "...", "href": "..."}` (label <=40 chars). Give the Home page's first section a button that does the main thing the business wants, such as booking, shopping or asking for a quote. `href` is the `route` of one of the pages in your answer (for example "/booking"), or that route followed by "#s-" and a section `id` to land on that section. Use "tel:" or "mailto:" only with a phone number or email address the brief gives; never invent one. Buttons that point anywhere else are removed.
 8. PRESERVE existing image tags inside `section.body` such as `[Hero Image: ...]` or `[Section Image: ...]` unless the user explicitly asks to remove or replace them.
@@ -646,7 +647,9 @@ SYS;
                 'route' => $route,
                 'navigation' => is_bool($rawPage['navigation'] ?? null) ? $rawPage['navigation'] : true,
                 'sections' => $sections,
-            ];
+            ] + (is_string($rawPage['description'] ?? null) && trim($rawPage['description']) !== ''
+                ? ['description' => mb_substr(trim($rawPage['description']), 0, \App\Lab\Publish\SiteSeo::DESCRIPTION_MAX)]
+                : []);
         }
 
         // Buttons can only be checked once every page has its final path.

@@ -34,7 +34,7 @@ foreach ($data['templates'] as $template) {
     foreach ($template['pages'] as $page) {
         formCheck(array_keys($page) === ['title', 'route', 'sections'], 'Catalog page has no ID before factory');
         foreach ($page['sections'] as $section) {
-            formCheck(array_keys($section) === ['type', 'variant', 'heading', 'body', 'items'], 'Catalog section has no ID before factory');
+            formCheck(array_diff(array_keys($section), ['action']) === ['type', 'variant', 'heading', 'body', 'items'] && ! isset($section['id']), 'Catalog section has no ID before factory');
             foreach ($section['items'] as $item) formCheck(array_keys($item) === ['title', 'body'], 'Catalog item has no ID before factory');
         }
     }

@@ -850,3 +850,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .builder-colour-row input[type="color"] { width: 40px; height: 34px; padding: 2px; border-radius: 8px; flex: none; }
 .builder-colour-row input[type="text"] { flex: 1; min-width: 0; font-family: ui-monospace, monospace; }
 .builder-colour-problem { color: #a12a2a; font-size: 12px; line-height: 1.4; }
+.builder-action { border: 1px solid rgba(0,0,0,.12); border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+.builder-action legend { font-size: 12px; font-weight: 600; padding: 0 4px; }
+.builder-action [role="alert"] { color: #a12a2a; }

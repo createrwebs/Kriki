@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, unlink, writeFile } from "node:fs/promises";
 import {
   createBlueprint,
   validateBlueprint,
@@ -396,6 +396,7 @@ async function loadComponent(filename, fixtureHooks = false) {
     write: false,
     format: "esm",
     jsx: "automatic",
+    external: fixtureHooks ? [] : ["react", "react-dom", "react/jsx-runtime"],
     plugins: fixtureHooks
       ? [
           {
@@ -415,9 +416,15 @@ async function loadComponent(filename, fixtureHooks = false) {
         ]
       : [],
   });
-  return import(
-    `data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString("base64")}`
-  );
+  // Written next to this file so the component shares node_modules' React with
+  // renderToStaticMarkup; a data: URL would carry a second copy whose hooks never run.
+  const file = new URL(`./.bundle-${filename.replace(/\W/g, "-")}-${process.pid}.mjs`, import.meta.url);
+  await writeFile(file, result.outputFiles[0].text);
+  try {
+    return await import(file.href);
+  } finally {
+    await unlink(file);
+  }
 }
 test("real preview escapes model-looking text and renders every page without executable markup", async () => {
   const { BlueprintPreview } = await loadComponent("BlueprintPreview.jsx");

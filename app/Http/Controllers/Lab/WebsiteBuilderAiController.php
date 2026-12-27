@@ -408,6 +408,7 @@ STRICT SCHEMA RULES:
    - type "faq": variant "default" (each item `title` is a question and `body` its answer)
    - type "map": variant "default" (`body` is the full address; keep `items` empty)
 7. Each section has `id` (UUID), `type`, `variant`, `heading` (<=120 chars), `body` (<=2000 chars), and `items` (0 to 6 items, each `{id, title, body}`).
+   A section may also have `action`: a button `{"label": "...", "href": "..."}` (label <=40 chars). Give the Home page's first section a button that does the main thing the business wants, such as booking, shopping or asking for a quote. `href` is the `route` of one of the pages in your answer (for example "/booking"), or that route followed by "#s-" and a section `id` to land on that section. Use "tel:" or "mailto:" only with a phone number or email address the brief gives; never invent one. Buttons that point anywhere else are removed.
 8. PRESERVE existing image tags inside `section.body` such as `[Hero Image: ...]` or `[Section Image: ...]` unless the user explicitly asks to remove or replace them.
 9. WIDGET CONVENTIONS:
    - Booking Widget: when the brief mentions appointments, reservations, queues or booking (จอง, นัด, คิว), add a section with `type` "booking", a short `heading` and `body`, and empty `items`. Visitors pick a service, a day and a free time there; the owner sets services and opening hours in the backend, so never list times or prices in it.
@@ -634,6 +635,7 @@ SYS;
                     'heading' => $nonBlank($rawSec['heading'] ?? null, $pageTitle, 120),
                     'body' => $secBody,
                     'items' => $items,
+                    'action' => $rawSec['action'] ?? null,
                 ];
             }
 
@@ -645,6 +647,20 @@ SYS;
                 'sections' => $sections,
             ];
         }
+
+        // Buttons can only be checked once every page has its final path.
+        $finalRoutes = array_column($pages, 'route');
+        foreach ($pages as &$finalPage) {
+            foreach ($finalPage['sections'] as &$finalSection) {
+                $action = \App\Lab\Builder\SiteLinks::clean($finalSection['action'], $finalRoutes);
+                unset($finalSection['action']);
+                if ($action !== null) {
+                    $finalSection['action'] = $action;
+                }
+            }
+            unset($finalSection);
+        }
+        unset($finalPage);
 
         if (! collect($pages)->contains(fn (array $p) => $p['navigation'] === true)) {
             $pages[0]['navigation'] = true;

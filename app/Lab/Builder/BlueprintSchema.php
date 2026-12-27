@@ -63,7 +63,10 @@ final class BlueprintSchema
             'pages.*.route' => ['required', 'string', 'max:160'],
             'pages.*.navigation' => ['required', $exactBoolean],
             'pages.*.sections' => ['required', 'array', 'list', 'min:1', 'max:12'],
-            'pages.*.sections.*' => ['required', 'array:id,type,variant,heading,body,items'],
+            'pages.*.sections.*' => ['required', 'array:id,type,variant,heading,body,items,action'],
+            'pages.*.sections.*.action' => ['sometimes', 'array:label,href'],
+            'pages.*.sections.*.action.label' => ['required_with:pages.*.sections.*.action', 'string'],
+            'pages.*.sections.*.action.href' => ['required_with:pages.*.sections.*.action', 'string'],
             'pages.*.sections.*.id' => ['required', 'string', $uuidRule],
             'pages.*.sections.*.type' => ['required', 'string', Rule::in(array_column($catalog['section_types'], 'id'))],
             'pages.*.sections.*.variant' => ['required', 'string'],
@@ -120,6 +123,14 @@ final class BlueprintSchema
             }
         }
         if (! $visible) $errors['pages'] = 'At least one page must be visible in navigation.';
+        foreach ($blueprint['pages'] as $pageIndex => $page) {
+            foreach ($page['sections'] as $sectionIndex => $section) {
+                if (! array_key_exists('action', $section)) continue;
+                $actionPath = 'pages.'.$pageIndex.'.sections.'.$sectionIndex.'.action';
+                if (($problem = SiteLinks::labelProblem($section['action']['label'])) !== null) $errors[$actionPath.'.label'] = $problem;
+                if (($problem = SiteLinks::problem($section['action']['href'], array_keys($routes))) !== null) $errors[$actionPath.'.href'] = $problem;
+            }
+        }
         if (isset($blueprint['theme']['custom'])) {
             foreach (ThemeColors::problems($blueprint['theme']['custom']) as $key => $message) {
                 $errors['theme.custom.'.$key] = $message;

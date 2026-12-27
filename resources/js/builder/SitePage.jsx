@@ -1,3 +1,4 @@
+import { anchorFor, opensElsewhere, safeHref } from './links.js'
 import React from 'react'
 import { themeColours } from './colors.js'
 
@@ -728,6 +729,8 @@ function Section({
     formEndpoint = null,
     bookingEndpoint = null,
     shopEndpoint = null,
+    routes = [],
+    onFollowLink = null,
 }) {
     const { type, variant, heading, body, items } = section
     const { cleanText, imageUrl, rawTag } = extractTrustedImageUrl(body)
@@ -739,6 +742,7 @@ function Section({
     const isNewsWidget = ! isOwnType && /\[widget:news\]|ข่าวสาร|บทความ|อัปเดต|โปรโมชั่น/i.test(`${heading} ${body}`) && items.length > 0
     const isCartWidget = ! isOwnType && /\[widget:cart\]|ตะกร้าสินค้า|รายการสินค้า|ชำระเงิน|promptpay/i.test(`${heading} ${body}`) && items.length > 0
     const editable = typeof onEdit === 'function'
+    const actionHref = safeHref(section.action, routes)
     const isAiTarget = Boolean(
         editable &&
         aiTargetSection &&
@@ -805,7 +809,7 @@ function Section({
     }
 
     return (
-        <section className={`bp-section bp-${type} bp-${variant}${editable ? ' bp-wysiwyg-section' : ''}`}>
+        <section id={anchorFor(section.id)} className={`bp-section bp-${type} bp-${variant}${editable ? ' bp-wysiwyg-section' : ''}`}>
             {editable ? (
                 <div className="bp-wysiwyg-toolbar" contentEditable={false}>
                     <span className="bp-wysiwyg-badge" title="คลิกที่ข้อความใดก็ได้ในส่วนนี้เพื่อแก้ไขได้ทันที">
@@ -1155,7 +1159,19 @@ function Section({
                 </div>
             ) : null}
 
-            {type === 'cta' && ! isFormWidget ? <span className="bp-demo-action">{cleanHeading || heading}</span> : null}
+            {actionHref ? (
+                <a
+                    className="bp-demo-action bp-action-link"
+                    href={actionHref}
+                    target={opensElsewhere(actionHref) ? '_blank' : undefined}
+                    rel={opensElsewhere(actionHref) ? 'noopener noreferrer' : undefined}
+                    onClick={onFollowLink && actionHref.startsWith('/') ? (e) => { e.preventDefault(); onFollowLink(actionHref) } : undefined}
+                >
+                    {section.action.label}
+                </a>
+            ) : editable && type === 'cta' && ! isFormWidget ? (
+                <span className="bp-demo-action bp-action-missing" title="ตั้งปุ่มและลิงก์ได้ในแผงด้านข้าง หัวข้อ ปุ่มของส่วนนี้">ยังไม่ได้ตั้งลิงก์ปุ่ม</span>
+            ) : null}
         </section>
     )
 }
@@ -1181,6 +1197,18 @@ export function SitePage({
 }) {
     const palette = themeColours(blueprint.theme, catalog.palettes)
     const editable = typeof onEdit === 'function'
+    const routes = blueprint.pages.map((p) => p.route)
+    // In the Builder preview a button switches the previewed page instead of leaving the Builder.
+    const followLink = onSelectPage
+        ? (href) => {
+            const hash = href.indexOf('#')
+            const target = blueprint.pages.find((p) => p.route === (hash === -1 ? href : href.slice(0, hash)))
+            if (target) onSelectPage(target.id)
+            if (hash !== -1 && typeof document !== 'undefined') {
+                setTimeout(() => document.getElementById(href.slice(hash + 1))?.scrollIntoView({ behavior: 'smooth' }), 50)
+            }
+        }
+        : null
     const style = {
         '--bp-bg': palette.background, '--bp-surface': palette.surface,
         '--bp-text': palette.text, '--bp-accent': palette.accent,
@@ -1244,6 +1272,8 @@ export function SitePage({
                         formEndpoint={formEndpoint}
                         bookingEndpoint={bookingEndpoint}
                         shopEndpoint={shopEndpoint}
+                        routes={routes}
+                        onFollowLink={followLink}
                     />
                 ))}
             </main>

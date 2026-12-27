@@ -24,11 +24,15 @@ final class SiteShopController extends Controller
     {
         $settings = $project->shopSettingsOrDefault();
 
+        $products = $project->products()->where('active', true)->get();
+
         return response()->json([
-            'products' => $project->products()->where('active', true)->get()->map(fn (Product $product) => [
+            'categories' => $products->pluck('category')->filter()->unique()->sort(fn ($a, $b) => strcmp($a, $b))->values(),
+            'products' => $products->map(fn (Product $product) => [
                 'id' => $product->id,
                 'name' => $product->name,
                 'description' => $product->description,
+                'category' => $product->category,
                 'price' => $product->price_satang / 100,
                 'image' => $product->imageUrl(),
                 'stock_left' => $product->stock,

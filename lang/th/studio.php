@@ -276,4 +276,13 @@ return [
     'Ends' => 'วันสุดท้าย',
     'Use letters A to Z, numbers, - or _ only.' => 'ใช้ได้เฉพาะตัวอักษร A ถึง Z ตัวเลข - หรือ _',
     'This shop already has that code.' => 'ร้านนี้มีโค้ดนี้อยู่แล้ว',
+    'Email me when stock falls to (empty for never)' => 'อีเมลแจ้งเมื่อสต็อกเหลือ (เว้นว่างถ้าไม่ต้องการ)',
+    'Category (optional)' => 'หมวดสินค้า (ไม่บังคับ)',
+    'e.g. Shirts' => 'เช่น เสื้อ',
+    'e.g. Size: S, M, L (one kind per line, such as Colour: white, black)' => 'เช่น ไซซ์: S, M, L (บรรทัดละแบบ เช่น สี: ขาว, ดำ)',
+    'Sold out' => 'หมดแล้ว',
+    'Running low' => 'ใกล้หมด',
+    'Up to 3 kinds of choice per product, such as size, colour and pattern.' => 'ตั้งตัวเลือกได้สูงสุด 3 แบบต่อสินค้า เช่น ไซซ์ สี และลาย',
+    'Too many combinations. Keep it to :max or fewer, such as 10 sizes and 10 colours.' => 'ตัวเลือกรวมกันมากเกินไป ให้ไม่เกิน :max แบบ เช่น 10 ไซซ์กับ 10 สี',
+    'Search products' => 'ค้นหาสินค้า',
 ];

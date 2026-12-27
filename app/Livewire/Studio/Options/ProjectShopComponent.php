@@ -61,6 +61,7 @@ class ProjectShopComponent extends Component
             'shipping_fee' => $this->baht($settings->shipping_fee_satang),
             'free_shipping_over' => $settings->free_shipping_over_satang === null ? '' : $this->baht($settings->free_shipping_over_satang),
             'order_hold_hours' => $settings->order_hold_hours,
+            'low_stock_at' => $settings->low_stock_at === null ? '' : (string) $settings->low_stock_at,
             'accept_orders' => $settings->accept_orders,
             'promptpay_type' => $settings->promptpay_type ?? 'phone',
             'promptpay_id' => $settings->promptpay_id ?? '',
@@ -107,6 +108,7 @@ class ProjectShopComponent extends Component
         $data = $this->validate([
             'productForm.name' => ['required', 'string', 'max:160'],
             'productForm.description' => ['nullable', 'string', 'max:2000'],
+            'productForm.category' => ['nullable', 'string', 'max:60'],
             'productForm.price' => ['required', 'numeric', 'min:0', 'max:10000000'],
             'productForm.stock' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'productForm.options' => ['nullable', 'string', 'max:1000'],
@@ -119,6 +121,7 @@ class ProjectShopComponent extends Component
         $values = [
             'name' => trim($form['name']),
             'description' => filled($form['description'] ?? null) ? trim($form['description']) : null,
+            'category' => filled($form['category'] ?? null) ? trim($form['category']) : null,
             'price_satang' => (int) round(((float) $form['price']) * 100),
             'stock' => ($form['stock'] ?? '') === '' || $form['stock'] === null ? null : (int) $form['stock'],
             'options' => $this->parseOptions((string) ($form['options'] ?? '')),
@@ -143,7 +146,7 @@ class ProjectShopComponent extends Component
         $this->editingProductId = $product->id;
         $this->productImage = null;
         $this->productForm = [
-            'name' => $product->name, 'description' => $product->description ?? '',
+            'name' => $product->name, 'description' => $product->description ?? '', 'category' => $product->category ?? '',
             'price' => $this->baht($product->price_satang), 'stock' => $product->stock === null ? '' : (string) $product->stock,
             'options' => collect($product->options ?? [])->map(fn (array $o) => $o['name'].': '.implode(', ', $o['values']))->implode("\n"),
         ];
@@ -234,6 +237,7 @@ class ProjectShopComponent extends Component
             'settingsForm.shipping_fee' => ['required', 'numeric', 'min:0', 'max:100000'],
             'settingsForm.free_shipping_over' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
             'settingsForm.order_hold_hours' => ['required', 'integer', 'min:1', 'max:720'],
+            'settingsForm.low_stock_at' => ['nullable', 'integer', 'min:0', 'max:10000'],
             'settingsForm.accept_orders' => ['boolean'],
             'settingsForm.promptpay_type' => ['required', Rule::in(['phone', 'national_id', 'ewallet'])],
             'settingsForm.promptpay_id' => ['nullable', 'string', 'max:30'],
@@ -257,6 +261,7 @@ class ProjectShopComponent extends Component
             'shipping_fee_satang' => (int) round(((float) $data['shipping_fee']) * 100),
             'free_shipping_over_satang' => ($data['free_shipping_over'] ?? '') === '' || $data['free_shipping_over'] === null ? null : (int) round(((float) $data['free_shipping_over']) * 100),
             'order_hold_hours' => (int) $data['order_hold_hours'],
+            'low_stock_at' => ($data['low_stock_at'] ?? '') === '' || $data['low_stock_at'] === null ? null : (int) $data['low_stock_at'],
             'accept_orders' => (bool) ($data['accept_orders'] ?? false),
             'promptpay_type' => $promptpayId ? $data['promptpay_type'] : null,
             'promptpay_id' => $promptpayId,
@@ -296,8 +301,11 @@ class ProjectShopComponent extends Component
             }
             $options[] = ['name' => mb_substr(trim($name), 0, 40), 'values' => array_map(fn ($v) => mb_substr($v, 0, 40), $values)];
         }
-        if (count($options) > 1) {
-            throw ValidationException::withMessages(['productForm.options' => __('studio.One kind of choice per product for now (for example size).')]);
+        if (count($options) > 3) {
+            throw ValidationException::withMessages(['productForm.options' => __('studio.Up to 3 kinds of choice per product, such as size, colour and pattern.')]);
+        }
+        if (array_product(array_map(fn (array $o) => count($o['values']), $options ?: [['values' => [1]]])) > Product::MAX_CHOICES) {
+            throw ValidationException::withMessages(['productForm.options' => __('studio.Too many combinations. Keep it to :max or fewer, such as 10 sizes and 10 colours.', ['max' => Product::MAX_CHOICES])]);
         }
 
         return $options === [] ? null : $options;
@@ -331,7 +339,7 @@ class ProjectShopComponent extends Component
     {
         $this->editingProductId = null;
         $this->productImage = null;
-        $this->productForm = ['name' => '', 'description' => '', 'price' => '', 'stock' => '', 'options' => ''];
+        $this->productForm = ['name' => '', 'description' => '', 'category' => '', 'price' => '', 'stock' => '', 'options' => ''];
         $this->resetValidation(['productForm.*', 'productImage']);
     }
 

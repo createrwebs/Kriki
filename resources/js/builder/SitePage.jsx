@@ -527,9 +527,12 @@ function OrderPanel({ endpoint, order, token, onChange, onClose }) {
 /** Products on sale, a cart kept in the browser, and checkout. Products come from the site owner's shop desk. */
 function LiveShop({ endpoint }) {
     const cartKey = `krikkit-cart:${endpoint}`
-    const [info, setInfo] = React.useState({ status: 'loading', products: [], shipping: { fee: 0, free_over: null }, accepting: true })
+    const [info, setInfo] = React.useState({ status: 'loading', products: [], categories: [], shipping: { fee: 0, free_over: null }, accepting: true })
     const [cart, setCart] = React.useState(() => readStore(cartKey, []))
+    // picks[productId][optionIndex] = the value picked for that kind of choice.
     const [picks, setPicks] = React.useState({})
+    const [category, setCategory] = React.useState(null)
+    const [query, setQuery] = React.useState('')
     const [checkout, setCheckout] = React.useState(false)
     const [form, setForm] = React.useState({ name: '', phone: '', email: '', address: '', note: '' })
     const [trap, setTrap] = React.useState('')
@@ -562,7 +565,7 @@ function LiveShop({ endpoint }) {
                 setInfo((current) => ({ ...current, status: 'failed' }))
                 return
             }
-            setInfo({ status: 'ready', products: body.products, shipping: body.shipping || { fee: 0, free_over: null }, accepting: body.accepting !== false })
+            setInfo({ status: 'ready', products: body.products, categories: Array.isArray(body.categories) ? body.categories : [], shipping: body.shipping || { fee: 0, free_over: null }, accepting: body.accepting !== false })
         } catch {
             setInfo((current) => ({ ...current, status: 'failed' }))
         }
@@ -590,15 +593,21 @@ function LiveShop({ endpoint }) {
     // Free shipping is judged on what the goods cost after the discount, as the shop does.
     const shipping = lines.length === 0 ? 0 : (info.shipping.free_over !== null && subtotal - discount >= info.shipping.free_over ? 0 : info.shipping.fee)
     const total = subtotal - discount + shipping
+    const needle = query.trim().toLowerCase()
+    const shown = info.products.filter((p) => (category === null || p.category === category)
+        && (! needle || `${p.name} ${p.description || ''}`.toLowerCase().includes(needle)))
     const inCart = (productId) => lines.filter((l) => l.product === productId).reduce((n, l) => n + l.qty, 0)
 
     const add = (product) => {
-        const choices = (product.options?.[0]?.values) || []
-        const choice = choices.length ? (picks[product.id] || '') : null
-        if (choices.length && ! choice) {
-            setState({ status: 'error', message: `กรุณาเลือก${product.options[0].name}ของ ${product.name}` })
+        const kinds = (product.options || []).filter((o) => Array.isArray(o.values) && o.values.length)
+        const picked = kinds.map((_, i) => picks[product.id]?.[i] || '')
+        const missing = kinds.filter((_, i) => ! picked[i]).map((o) => o.name)
+        if (missing.length) {
+            setState({ status: 'error', message: `กรุณาเลือก${missing.join(' และ ')}ของ ${product.name}` })
             return
         }
+        // The shop names a choice by its values in order: "M / ดำ".
+        const choice = kinds.length ? picked.join(' / ') : null
         if (product.stock_left !== null && inCart(product.id) + 1 > product.stock_left) {
             setState({ status: 'error', message: `${product.name} เหลือ ${product.stock_left} ชิ้น` })
             return
@@ -693,9 +702,23 @@ function LiveShop({ endpoint }) {
     return (
         <div className="bp-shop">
             {! info.accepting ? <p className="bp-form-status bp-form-error">{SHOP_MESSAGES.closed}</p> : null}
+            {info.categories.length > 0 || info.products.length > 6 ? (
+                <div className="bp-shop-filter">
+                    {info.categories.length > 0 ? (
+                        <div className="bp-booking-chips" role="radiogroup" aria-label="หมวดสินค้า">
+                            <button type="button" role="radio" aria-checked={category === null} className={`bp-booking-chip${category === null ? ' bp-booking-on' : ''}`} onClick={() => setCategory(null)}>ทั้งหมด</button>
+                            {info.categories.map((c) => (
+                                <button type="button" key={c} role="radio" aria-checked={category === c} className={`bp-booking-chip${category === c ? ' bp-booking-on' : ''}`} onClick={() => setCategory(c)}>{c}</button>
+                            ))}
+                        </div>
+                    ) : null}
+                    <input type="search" className="bp-shop-search" aria-label="ค้นหาสินค้า" placeholder="ค้นหาสินค้า" value={query} onChange={(e) => setQuery(e.target.value)} />
+                </div>
+            ) : null}
+            {shown.length === 0 ? <p className="bp-form-status">ไม่พบสินค้าที่ค้นหา</p> : null}
             <div className="bp-shop-grid">
-                {info.products.map((product) => {
-                    const choices = (product.options?.[0]?.values) || []
+                {shown.map((product) => {
+                    const kinds = (product.options || []).filter((o) => Array.isArray(o.values) && o.values.length)
                     const soldOut = product.stock_left !== null && product.stock_left <= 0
                     return (
                         <article key={product.id} className="bp-shop-card">
@@ -705,16 +728,17 @@ function LiveShop({ endpoint }) {
                             <h3>{product.name}</h3>
                             {product.description ? <p className="bp-shop-desc">{product.description}</p> : null}
                             <p className="bp-shop-price">{bahtLabel(product.price)}</p>
-                            {choices.length ? (
+                            {kinds.map((kind, i) => (
                                 <select
-                                    aria-label={`${product.options[0].name} ของ ${product.name}`}
-                                    value={picks[product.id] || ''}
-                                    onChange={(e) => setPicks((current) => ({ ...current, [product.id]: e.target.value }))}
+                                    key={`${kind.name}-${i}`}
+                                    aria-label={`${kind.name} ของ ${product.name}`}
+                                    value={picks[product.id]?.[i] || ''}
+                                    onChange={(e) => setPicks((current) => ({ ...current, [product.id]: { ...(current[product.id] || {}), [i]: e.target.value } }))}
                                 >
-                                    <option value="">เลือก{product.options[0].name}</option>
-                                    {choices.map((c) => <option key={c} value={c}>{c}</option>)}
+                                    <option value="">เลือก{kind.name}</option>
+                                    {kind.values.map((c) => <option key={c} value={c}>{c}</option>)}
                                 </select>
-                            ) : null}
+                            ))}
                             <button type="button" className="bp-demo-action" disabled={soldOut || ! info.accepting || undefined} onClick={() => add(product)}>
                                 {soldOut ? 'สินค้าหมด' : 'ใส่ตะกร้า'}
                             </button>

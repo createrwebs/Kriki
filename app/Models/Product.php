@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
 
 /** Something a Builder site sells. Stock null means no limit; options are choices such as sizes, which share the stock. */
-#[Fillable(['name', 'description', 'price_satang', 'stock', 'options', 'image_path', 'active', 'sort'])]
+#[Fillable(['name', 'description', 'category', 'price_satang', 'stock', 'options', 'image_path', 'active', 'sort'])]
 class Product extends Model
 {
     protected function casts(): array
@@ -26,9 +26,29 @@ class Product extends Model
         return $this->image_path ? Storage::disk('public')->url($this->image_path) : null;
     }
 
-    /** Every choice a buyer can pick, such as ["S", "M", "L"]; empty when the product has no options. */
+    /** Most combinations one product may offer, such as 10 sizes × 10 colours. */
+    public const MAX_CHOICES = 100;
+
+    /**
+     * Every choice a buyer can pick: one value of each kind, joined with " / " in the owner's order,
+     * such as ["S / ขาว", "S / ดำ", "M / ขาว", "M / ดำ"]. A product with one kind gives plain values ["S", "M"].
+     * Empty when the product has no options.
+     */
     public function choices(): array
     {
-        return collect($this->options ?? [])->flatMap(fn (array $option) => $option['values'] ?? [])->map(fn ($v) => (string) $v)->values()->all();
+        $combos = [];
+        foreach ($this->options ?? [] as $option) {
+            $values = array_map(fn ($v) => (string) $v, $option['values'] ?? []);
+            if ($values === []) continue;
+            $combos = $combos === [] ? $values : array_merge(...array_map(fn ($left) => array_map(fn ($v) => $left.' / '.$v, $values), $combos));
+        }
+
+        return $combos;
+    }
+
+    /** "ไซซ์ และ สี", for asking a buyer to pick. */
+    public function optionNames(): string
+    {
+        return collect($this->options ?? [])->pluck('name')->implode(' และ ');
     }
 }

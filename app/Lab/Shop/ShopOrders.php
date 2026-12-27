@@ -2,6 +2,7 @@
 
 namespace App\Lab\Shop;
 
+use App\Mail\LowStockMail;
 use App\Mail\OrderPaidMail;
 use App\Mail\OrderShippedMail;
 use App\Mail\PaymentSlipReceivedMail;
@@ -84,7 +85,7 @@ final class ShopOrders
                     $choice = isset($item['choice']) && $item['choice'] !== '' ? (string) $item['choice'] : null;
                     $choices = $product->choices();
                     if ($choices !== [] && ! in_array($choice, $choices, true)) {
-                        throw ValidationException::withMessages(["items.$index.choice" => 'กรุณาเลือก '.($product->options[0]['name'] ?? 'ตัวเลือก').' ของ '.$product->name]);
+                        throw ValidationException::withMessages(["items.$index.choice" => 'กรุณาเลือก '.($product->optionNames() ?: 'ตัวเลือก').' ของ '.$product->name]);
                     }
                     if ($choices === []) $choice = null;
                     $wanted[$product->id] = ($wanted[$product->id] ?? 0) + (int) $item['qty'];
@@ -102,8 +103,21 @@ final class ShopOrders
                 $discount = $discountCode?->discountOn($subtotal) ?? 0;
                 $shipping = $settings->shippingFor($subtotal - $discount);
 
+                $low = [];
+                $line = $settings->low_stock_at;
                 foreach ($wanted as $productId => $qty) {
-                    if ($products[$productId]->stock !== null) Product::query()->whereKey($productId)->decrement('stock', $qty);
+                    $product = $products[$productId];
+                    if ($product->stock === null) continue;
+                    Product::query()->whereKey($productId)->decrement('stock', $qty);
+                    // Tell the owner once, on the order that takes stock from above the line to at or below it.
+                    if ($line !== null && $product->stock > $line && $product->stock - $qty <= $line) {
+                        $low[] = ['name' => $product->name, 'left' => $product->stock - $qty];
+                    }
+                }
+                if ($low !== []) {
+                    DB::afterCommit(function () use ($project, $low): void {
+                        if (filled($project->user?->email)) Mail::to($project->user)->queue(new LowStockMail($project, $low));
+                    });
                 }
                 if ($discountCode) DiscountCode::query()->whereKey($discountCode->id)->increment('used_count');
                 $order = $project->orders()->create([

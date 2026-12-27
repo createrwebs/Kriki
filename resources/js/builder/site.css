@@ -506,3 +506,7 @@
 .bp-shop-code input { flex: 1 1 140px; min-width: 0; font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid #17251e28; background: var(--bp-bg); color: var(--bp-text); text-transform: uppercase; }
 .bp-shop-code button { font: inherit; padding: 6px 12px; border-radius: 8px; border: 1px solid #17251e28; background: var(--bp-surface, var(--bp-bg)); color: var(--bp-text); cursor: pointer; }
 .bp-shop-code button:disabled { opacity: .5; cursor: default; }
+.bp-shop-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+.bp-shop-filter .bp-booking-chips { flex: 1 1 auto; }
+.bp-shop-search { flex: 0 1 240px; min-width: 0; font: inherit; padding: 7px 12px; border-radius: 999px; border: 1px solid #17251e28; background: var(--bp-bg); color: var(--bp-text); }
+.bp-shop-card select + select { margin-top: 6px; }

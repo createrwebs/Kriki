@@ -110,13 +110,13 @@ final class StudioProjectDesk
             ->deleteFileAfterSend(true);
     }
 
-    /** A copied Builder site must send its forms to its own inbox, not the original's. */
+    /** A copied Builder site must send its forms and bookings to its own project, not the original's. */
     private function pointFormsAt(LabProject $project): void
     {
         $file = $this->workspace->root($project).'/src/krikkit-site/endpoints.json';
         if (! is_file($file) || is_link($file)) return;
 
-        file_put_contents($file, json_encode(['forms' => url('/api/site-forms/'.$project->uuid)], JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT)."\n");
+        file_put_contents($file, json_encode(\App\Lab\Builder\SiteEndpoints::for($project->uuid), JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT)."\n");
     }
 
     private function duplicatedTitle(?string $title): string

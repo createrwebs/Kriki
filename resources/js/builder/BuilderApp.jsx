@@ -1377,7 +1377,7 @@ export function BuilderApp({ bootstrap }) {
                       + เพิ่ม Widget ลงในหน้า "{page.title}"
                     </strong>
                     <p className="builder-hint">
-                      เลือกหน้าจากแท็บ Pages ด้านบน แล้วกดปุ่มเพื่อเพิ่มแบบฟอร์ม (กำหนด field ได้), ข่าวสาร, สินค้า/ตะกร้า หรือคำถามพบบ่อยลงในหน้านั้นทันที
+                      เลือกหน้าจากแท็บ Pages ด้านบน แล้วกดปุ่มเพื่อเพิ่มแบบฟอร์ม (กำหนด field ได้), ส่วนจองคิว, ข่าวสาร, สินค้า/ตะกร้า หรือคำถามพบบ่อยลงในหน้านั้นทันที
                     </p>
                     <div className="builder-row-actions">
                       <button
@@ -1402,6 +1402,23 @@ export function BuilderApp({ bootstrap }) {
                         }
                       >
                         + แบบฟอร์ม (กำหนด Field ได้)
+                      </button>
+                      <button
+                        type="button"
+                        disabled={page.sections.length >= 12}
+                        onClick={() =>
+                          edit({
+                            type: "add-widget",
+                            pageId: page.id,
+                            sectionType: "booking",
+                            variant: "default",
+                            heading: "จองคิวออนไลน์",
+                            body: "เลือกบริการ วัน และเวลาที่สะดวก",
+                            items: [],
+                          })
+                        }
+                      >
+                        + จองคิว (เลือกวันและเวลาว่าง)
                       </button>
                       <button
                         type="button"

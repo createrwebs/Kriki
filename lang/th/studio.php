@@ -335,4 +335,8 @@ return [
     'deposit paid too late: refund it in Stripe' => 'จ่ายมัดจำหลังหมดเวลา คืนเงินใน Stripe',
     'deposit amount did not match: check Stripe' => 'ยอดมัดจำไม่ตรง ตรวจใน Stripe',
     'Waiting for deposit' => 'รอมัดจำ',
+    'Booking deposits received' => 'มัดจำการจองที่ได้รับ',
+    ':count deposits paid' => 'จ่ายมัดจำแล้ว :count รายการ',
+    ':count bookings still owe :amount in deposits' => 'รอจ่ายมัดจำ :count รายการ รวม :amount',
+    ':count deposits (:amount) were paid late or for the wrong amount: check them in Stripe' => 'มัดจำ :count รายการ (:amount) จ่ายหลังหมดเวลาหรือยอดไม่ตรง ตรวจและคืนเงินใน Stripe',
 ];

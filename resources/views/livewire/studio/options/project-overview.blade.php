@@ -51,6 +51,24 @@
                 <p class="mt-1 text-[12px] text-krikkit-muted">{{ collect($summary['bookings_by_status'])->map(fn ($n, $s) => ($bookingLabel[$s] ?? $s).' '.$n)->implode(' · ') ?: __('studio.None') }}</p>
             </section>
 
+            @php($deposits = $summary['deposits'])
+            @if ($deposits['asks_for_deposits'] || $deposits['received'] > 0 || $deposits['to_check'] > 0)
+                <section class="{{ $card }}">
+                    <p class="text-[13px] text-krikkit-muted">{{ __('studio.Booking deposits received') }}</p>
+                    <p class="mt-1 text-2xl font-semibold text-krikkit-fg">{{ $baht($deposits['received_satang']) }}</p>
+                    <p class="mt-1 text-[12px] text-krikkit-muted">
+                        {{ __('studio.:count deposits paid', ['count' => $deposits['received']]) }} ·
+                        {{ __('studio.Previous period :amount', ['amount' => $baht($deposits['previous_received_satang'])]) }}
+                    </p>
+                    @if ($deposits['waiting'] > 0)
+                        <p class="mt-1 text-[12px] text-krikkit-muted">{{ __('studio.:count bookings still owe :amount in deposits', ['count' => $deposits['waiting'], 'amount' => $baht($deposits['waiting_satang'])]) }}</p>
+                    @endif
+                    @if ($deposits['to_check'] > 0)
+                        <p class="mt-1 text-[12px] text-amber-700 dark:text-amber-300">{{ __('studio.:count deposits (:amount) were paid late or for the wrong amount: check them in Stripe', ['count' => $deposits['to_check'], 'amount' => $baht($deposits['to_check_satang'])]) }}</p>
+                    @endif
+                </section>
+            @endif
+
             <section class="{{ $card }} lg:col-span-2">
                 <h2 class="text-sm font-semibold text-krikkit-fg">{{ __('studio.Sales by day') }}</h2>
                 <div class="mt-3 flex h-40 items-end gap-1 overflow-x-auto" role="img" aria-label="{{ __('studio.Sales by day') }}">

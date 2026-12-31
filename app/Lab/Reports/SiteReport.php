@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The numbers a site owner sees for one Builder site over a date range:
- * sales, orders, bookings and form messages. Dates are whole days in the site's time zone.
+ * sales, orders, booking deposits, bookings and form messages. Dates are whole days in the site's time zone.
  */
 final class SiteReport
 {
@@ -70,6 +70,7 @@ final class SiteReport
 
         return [
             'from' => $from,
+            'deposits' => $this->deposits($project, $start, $end, $previousStart),
             'to' => $to,
             'sales_satang' => (int) $paid->sum('total_satang'),
             'previous_sales_satang' => (int) $sold($previousStart, $start)->sum('total_satang'),
@@ -79,6 +80,34 @@ final class SiteReport
             'messages' => $project->formEntries()->where('created_at', '>=', $start)->where('created_at', '<', $end)->count(),
             'top_products' => $topProducts,
             'daily_sales' => array_map(fn ($date, $satang) => ['date' => $date, 'satang' => $satang], array_keys($daily), $daily),
+        ];
+    }
+
+    /**
+     * Booking deposits: what was received in the period (by when Stripe said it was paid), the same for the
+     * period before, deposits paid too late or for the wrong amount (the owner settles those in Stripe),
+     * and deposits still due on bookings made in the period.
+     */
+    private function deposits(LabProject $project, CarbonImmutable $start, CarbonImmutable $end, CarbonImmutable $previousStart): array
+    {
+        $paidIn = fn (CarbonImmutable $a, CarbonImmutable $b) => Booking::query()->where('lab_project_id', $project->id)
+            ->where('deposit_paid_at', '>=', $a)->where('deposit_paid_at', '<', $b);
+        $received = $paidIn($start, $end)->where('deposit_status', 'paid')->selectRaw('count(*) as n, coalesce(sum(deposit_satang), 0) as satang')->first();
+        $toCheck = $paidIn($start, $end)->whereIn('deposit_status', ['late', 'mismatch'])->selectRaw('count(*) as n, coalesce(sum(deposit_satang), 0) as satang')->first();
+        $waiting = Booking::query()->where('lab_project_id', $project->id)->where('status', 'awaiting_deposit')->where('deposit_status', 'due')
+            ->where('created_at', '>=', $start)->where('created_at', '<', $end)
+            ->selectRaw('count(*) as n, coalesce(sum(deposit_satang), 0) as satang')->first();
+
+        return [
+            'asks_for_deposits' => $project->bookingServices()->where('deposit_satang', '>', 0)->exists()
+                || Booking::query()->where('lab_project_id', $project->id)->whereNotNull('deposit_satang')->exists(),
+            'received_satang' => (int) $received->satang,
+            'received' => (int) $received->n,
+            'previous_received_satang' => (int) $paidIn($previousStart, $start)->where('deposit_status', 'paid')->sum('deposit_satang'),
+            'to_check_satang' => (int) $toCheck->satang,
+            'to_check' => (int) $toCheck->n,
+            'waiting_satang' => (int) $waiting->satang,
+            'waiting' => (int) $waiting->n,
         ];
     }
 

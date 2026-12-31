@@ -335,4 +335,8 @@ return [
     'deposit paid too late: refund it in Stripe' => 'deposit paid too late: refund it in Stripe',
     'deposit amount did not match: check Stripe' => 'deposit amount did not match: check Stripe',
     'Waiting for deposit' => 'Waiting for deposit',
+    'Booking deposits received' => 'Booking deposits received',
+    ':count deposits paid' => ':count deposits paid',
+    ':count bookings still owe :amount in deposits' => ':count bookings still owe :amount in deposits',
+    ':count deposits (:amount) were paid late or for the wrong amount: check them in Stripe' => ':count deposits (:amount) were paid late or for the wrong amount: check them in Stripe',
 ];

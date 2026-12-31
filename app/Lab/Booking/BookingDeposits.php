@@ -88,18 +88,19 @@ final class BookingDeposits
             }
             if (($session['payment_status'] ?? null) !== 'paid') return null;
             if ((int) ($session['amount_total'] ?? -1) !== $booking->deposit_satang || strtolower((string) ($session['currency'] ?? '')) !== 'thb') {
-                $booking->update(['deposit_status' => 'mismatch']);
+                $booking->update(['deposit_status' => 'mismatch', 'deposit_paid_at' => now()]);
 
                 return null;
             }
             if ($booking->status !== 'awaiting_deposit' || ($booking->deposit_due_at && $booking->deposit_due_at->isPast())) {
                 // The hold ran out first, so someone else may have the time now: the owner refunds or rebooks by hand.
-                $booking->update(['status' => 'cancelled', 'deposit_status' => 'late']);
+                $booking->update(['status' => 'cancelled', 'deposit_status' => 'late', 'deposit_paid_at' => now()]);
 
                 return null;
             }
             $booking->update([
                 'deposit_status' => 'paid',
+                'deposit_paid_at' => now(),
                 'status' => $project->bookingSettingsOrDefault()->auto_confirm ? 'confirmed' : 'pending',
             ]);
 

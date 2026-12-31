@@ -532,9 +532,9 @@ div.bp-news > .bp-form-status, .bp-news-back, .bp-news-article { grid-column: 1 
 .bp-news-card p { margin: 0; opacity: .8; }
 .bp-news-card small, .bp-news-article small { opacity: .65; }
 .bp-news-image { aspect-ratio: 16 / 10; border-radius: var(--bp-radius, 16px); background: var(--bp-surface, #fff) center/cover no-repeat; }
-.bp-news-back { justify-self: start; font: inherit; padding: 6px 12px; border-radius: 8px; border: 1px solid #17251e28; background: var(--bp-bg); color: var(--bp-text); cursor: pointer; }
+.bp-news-back { justify-self: start; font: inherit; text-decoration: none; padding: 6px 12px; border-radius: 8px; border: 1px solid #17251e28; background: var(--bp-bg); color: var(--bp-text); cursor: pointer; }
 .bp-news-article { max-width: 720px; }
-.bp-news-article h3 { font-size: 1.6em; margin: 4px 0 14px; }
+.bp-news-article h1, .bp-news-article h3 { font-size: 1.6em; margin: 4px 0 14px; }
 .bp-news-hero { aspect-ratio: 16 / 9; margin-bottom: 16px; border-radius: var(--bp-radius, 16px); background: center/cover no-repeat; }
 .bp-news-article p { line-height: 1.75; }
 .bp-pay-card { margin: 10px 0 4px; }

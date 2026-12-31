@@ -6,6 +6,7 @@ use App\Lab\Publish\LabPublishConfig;
 use App\Lab\Publish\PublishHost;
 use App\Lab\Publish\SiteSeo;
 use App\Models\LabPublication;
+use App\Models\SitePost;
 use App\Support\DevTunnel;
 use Closure;
 use Illuminate\Http\Request;
@@ -110,13 +111,19 @@ final class ServeLabPublication
 
         // Builder sites get a sitemap and robots.txt made from their own pages.
         if ($seo !== null && $relative === 'sitemap.xml') {
-            return response(SiteSeo::sitemap($seo, $origin), 200, ['Content-Type' => 'application/xml; charset=UTF-8', 'X-Content-Type-Options' => 'nosniff']);
+            return response(SiteSeo::sitemap($seo, $origin, $this->postsForSitemap($publication, $seo)), 200, ['Content-Type' => 'application/xml; charset=UTF-8', 'X-Content-Type-Options' => 'nosniff']);
         }
         if ($seo !== null && $relative === 'robots.txt') {
             return response(SiteSeo::robots($origin), 200, ['Content-Type' => 'text/plain; charset=UTF-8', 'X-Content-Type-Options' => 'nosniff']);
         }
 
-        if ($this->looksLikeAsset($relative)) {
+        // A site with a news section has a page of its own for every published post.
+        $articleKey = SiteSeo::articleKey($seo, '/'.$relative);
+        if ($articleKey !== null) {
+            return $this->articleResponse($publication, $rootReal, $seo, $articleKey, $origin);
+        }
+
+                if ($this->looksLikeAsset($relative)) {
             abort(404);
         }
 
@@ -140,6 +147,40 @@ final class ServeLabPublication
         $seo = json_decode((string) file_get_contents($path), true);
 
         return is_array($seo) && is_array($seo['pages'] ?? null) ? $seo : null;
+    }
+
+    /** @return list<array{key: string, lastmod: ?string}> */
+    private function postsForSitemap(LabPublication $publication, array $seo): array
+    {
+        if (($seo['news'] ?? false) !== true) {
+            return [];
+        }
+
+        return $publication->project->sitePosts()->live()->latest('published_at')->limit(1000)->get(['key', 'published_at', 'updated_at'])
+            ->map(fn (SitePost $post) => ['key' => $post->key, 'lastmod' => ($post->updated_at ?? $post->published_at)?->toAtomString()])
+            ->all();
+    }
+
+    private function articleResponse(LabPublication $publication, string $rootReal, array $seo, string $key, string $origin): Response
+    {
+        $index = $rootReal.DIRECTORY_SEPARATOR.'index.html';
+        if (! is_file($index)) {
+            abort(404);
+        }
+        $project = $publication->project;
+        $post = $project->sitePosts()->live()->where('key', $key)->first();
+        if ($post === null) {
+            // Not published (or not any more): the same "not found" answer as any other unknown path.
+            return $this->pageResponse($index, $seo, '/news/'.$key, $origin);
+        }
+        $view = $post->publicView($project->bookingSettingsOrDefault()->timezone, withBody: true);
+        $view['updated_at'] = $post->updated_at?->toIso8601String();
+
+        return response(SiteSeo::article((string) file_get_contents($index), $seo, $view, $origin), 200, [
+            'Content-Type' => 'text/html; charset=UTF-8',
+            'Cache-Control' => 'no-cache, must-revalidate',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     private function pageResponse(string $index, array $seo, string $path, string $origin): Response

@@ -143,7 +143,7 @@
                                             <p class="text-[12px] text-krikkit-muted">
                                                 @if ($product->category) {{ $product->category }} · @endif
                                                 {{ $product->stock === null ? __('studio.No stock limit') : __('studio.:count left', ['count' => $product->stock]) }}
-                                                @php($lowest = $product->tracksChoices() ? min($product->choiceStockView()) : $product->stock)
+                                                @php $lowest = $product->tracksChoices() ? min($product->choiceStockView()) : $product->stock; @endphp
                                                 @if ($lowest !== null && $settingsForm['low_stock_at'] !== '' && $lowest <= (int) $settingsForm['low_stock_at'])
                                                     <span class="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] text-amber-800 dark:bg-amber-950/50 dark:text-amber-200">{{ $product->stock === 0 ? __('studio.Sold out') : ($lowest === 0 ? __('studio.Some choices sold out') : __('studio.Running low')) }}</span>
                                                 @endif
@@ -187,7 +187,7 @@
                             <krikkit:input type="number" min="0" step="0.01" wire:model="productForm.price" :invalid="$errors->has('productForm.price')" />
                             @error('productForm.price') <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror
                         </krikkit:field>
-                        @php($perChoice = ($productForm['per_choice'] ?? false) && $formChoices !== [])
+                        @php $perChoice = ($productForm['per_choice'] ?? false) && $formChoices !== []; @endphp
                         @if ($perChoice)
                             <krikkit:field :label="__('studio.Stock')">
                                 <p class="text-sm text-krikkit-muted">{{ __('studio.Total :count, counted per choice below', ['count' => collect($formChoices)->sum(fn ($c) => (int) ($productForm['choice_stock'][$c['key']] ?? 0))]) }}</p>

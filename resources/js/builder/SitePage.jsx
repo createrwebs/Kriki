@@ -918,6 +918,15 @@ function LiveShop({ endpoint }) {
             setState({ status: 'error', message: `${product.name} เหลือ ${product.stock_left} ชิ้น` })
             return
         }
+        // A product that counts each size or colour on its own.
+        if (product.choice_stock && choice) {
+            const left = Number(product.choice_stock[choice] ?? 0)
+            const taken = lines.filter((l) => l.product === product.id && l.choice === choice).reduce((n, l) => n + l.qty, 0)
+            if (taken + 1 > left) {
+                setState({ status: 'error', message: left > 0 ? `${product.name} (${choice}) เหลือ ${left} ชิ้น` : `${product.name} (${choice}) หมดแล้ว` })
+                return
+            }
+        }
         setState({ status: 'idle', message: '' })
         setCart((current) => {
             const found = current.find((l) => l.product === product.id && (l.choice || null) === (choice || null))
@@ -1042,7 +1051,10 @@ function LiveShop({ endpoint }) {
                                     onChange={(e) => setPicks((current) => ({ ...current, [product.id]: { ...(current[product.id] || {}), [i]: e.target.value } }))}
                                 >
                                     <option value="">เลือก{kind.name}</option>
-                                    {kind.values.map((c) => <option key={c} value={c}>{c}</option>)}
+                                    {kind.values.map((c) => {
+                                        const gone = kinds.length === 1 && product.choice_stock && Number(product.choice_stock[c] ?? 0) <= 0
+                                        return <option key={c} value={c} disabled={gone || undefined}>{gone ? `${c} (หมด)` : c}</option>
+                                    })}
                                 </select>
                             ))}
                             <button type="button" className="bp-demo-action" disabled={soldOut || ! info.accepting || undefined} onClick={() => add(product)}>

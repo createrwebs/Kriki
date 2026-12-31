@@ -335,4 +335,8 @@ return [
     'deposit paid too late: refund it in Stripe' => 'deposit paid too late: refund it in Stripe',
     'deposit amount did not match: check Stripe' => 'deposit amount did not match: check Stripe',
     'Waiting for deposit' => 'Waiting for deposit',
+    'Stock per choice' => 'Stock per choice',
+    'Some choices sold out' => 'Some choices sold out',
+    'Total :count, counted per choice below' => 'Total :count, counted per choice below',
+    'Count stock for each choice, such as each size and colour' => 'Count stock for each choice, such as each size and colour',
 ];

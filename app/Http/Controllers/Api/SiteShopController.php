@@ -37,6 +37,8 @@ final class SiteShopController extends Controller
                 'price' => $product->price_satang / 100,
                 'image' => $product->imageUrl(),
                 'stock_left' => $product->stock,
+                // When each choice has its own count: {"M / ดำ": 4, "L / ดำ": 0}.
+                'choice_stock' => $product->tracksChoices() ? (object) $product->choiceStockView() : null,
                 'options' => $product->options ?? [],
             ])->values(),
             'shipping' => [

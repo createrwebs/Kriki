@@ -573,13 +573,23 @@ function NewsPreview() {
     )
 }
 
-/** The owner's published posts, newest first. Opening one shows it in place, and #news-<key> links straight to it. */
-function LiveNews({ endpoint }) {
+/**
+ * The owner's published posts, newest first. Each post has its own page at /news/<key>, which search
+ * engines can find; on that page `article` names the post and the page to go back to.
+ */
+function LiveNews({ endpoint, article = null }) {
     const [list, setList] = React.useState({ status: 'loading', posts: [] })
     const [open, setOpen] = React.useState({ status: 'idle', post: null })
-    const readHash = () => (typeof window !== 'undefined' ? (window.location.hash.match(/^#news-([a-z0-9]{8})$/) || [])[1] : null) || null
+    const articleKey = article?.key || null
 
     React.useEffect(() => {
+        // Links from before posts had their own pages were #news-<key>: send them to the post's page.
+        const old = (window.location.hash.match(/^#news-([a-z0-9]{8})$/) || [])[1]
+        if (! articleKey && old) window.location.replace(`/news/${old}`)
+    }, [articleKey])
+
+    React.useEffect(() => {
+        if (articleKey) return undefined
         let alive = true
         fetch(endpoint, { headers: { Accept: 'application/json' } })
             .then(async (response) => {
@@ -589,43 +599,31 @@ function LiveNews({ endpoint }) {
             })
             .catch(() => alive && setList({ status: 'failed', posts: [] }))
         return () => { alive = false }
-    }, [endpoint])
-
-    const show = React.useCallback(async (key) => {
-        if (! key) { setOpen({ status: 'idle', post: null }); return }
-        setOpen({ status: 'loading', post: null })
-        try {
-            const response = await fetch(`${endpoint}/${encodeURIComponent(key)}`, { headers: { Accept: 'application/json' } })
-            const body = await response.json().catch(() => null)
-            setOpen(response.ok && body?.post ? { status: 'ready', post: body.post } : { status: 'missing', post: null })
-        } catch {
-            setOpen({ status: 'missing', post: null })
-        }
-    }, [endpoint])
+    }, [endpoint, articleKey])
 
     React.useEffect(() => {
-        show(readHash())
-        const onHash = () => show(readHash())
-        window.addEventListener('hashchange', onHash)
-        return () => window.removeEventListener('hashchange', onHash)
-    }, [show])
+        if (! articleKey) return undefined
+        let alive = true
+        setOpen({ status: 'loading', post: null })
+        fetch(`${endpoint}/${encodeURIComponent(articleKey)}`, { headers: { Accept: 'application/json' } })
+            .then(async (response) => {
+                const body = await response.json().catch(() => null)
+                if (alive) setOpen(response.ok && body?.post ? { status: 'ready', post: body.post } : { status: 'missing', post: null })
+            })
+            .catch(() => alive && setOpen({ status: 'missing', post: null }))
+        return () => { alive = false }
+    }, [endpoint, articleKey])
 
-    const go = (key) => {
-        if (key) window.location.hash = `news-${key}`
-        else window.history.replaceState(null, '', window.location.pathname + window.location.search)
-        show(key)
-    }
-
-    if (open.status !== 'idle') {
+    if (articleKey) {
         return (
             <div className="bp-news">
-                <button type="button" className="bp-news-back" onClick={() => go(null)}>← ข่าวทั้งหมด</button>
+                <a className="bp-news-back" href={article.back || '/'}>← ข่าวทั้งหมด</a>
                 {open.status === 'loading' ? <p className="bp-form-status">{NEWS_MESSAGES.loading}</p> : null}
                 {open.status === 'missing' ? <p className="bp-form-status">{NEWS_MESSAGES.missing}</p> : null}
                 {open.post ? (
                     <article className="bp-news-article">
                         <small>{open.post.date}</small>
-                        <h3>{open.post.title}</h3>
+                        <h1>{open.post.title}</h1>
                         {open.post.image ? <div className="bp-news-hero" role="img" aria-label={open.post.title} style={{ backgroundImage: `url("${String(open.post.image).replace(/["\\]/g, '')}")` }} /> : null}
                         {String(open.post.body || '').split(/\n\s*\n/).filter((p) => p.trim()).map((paragraph, i) => <p key={i}>{paragraph}</p>)}
                     </article>
@@ -645,7 +643,7 @@ function LiveNews({ endpoint }) {
                         ? <div className="bp-news-image" role="img" aria-label={post.title} style={{ backgroundImage: `url("${String(post.image).replace(/["\\]/g, '')}")` }} />
                         : <div className="bp-news-image bp-shop-noimage" aria-hidden="true" />}
                     {post.date ? <small>{post.date}</small> : null}
-                    <h3><a href={`#news-${post.key}`} onClick={(e) => { e.preventDefault(); go(post.key) }}>{post.title}</a></h3>
+                    <h3><a href={`/news/${post.key}`}>{post.title}</a></h3>
                     {post.summary ? <p>{post.summary}</p> : null}
                 </article>
             ))}
@@ -1412,7 +1410,7 @@ function Section({
             ) : isProducts ? (
                 shopEndpoint && ! editable ? <LiveShop endpoint={shopEndpoint} /> : <ProductsPreview />
             ) : type === 'news' ? (
-                postsEndpoint && ! editable ? <LiveNews endpoint={postsEndpoint} /> : <NewsPreview />
+                postsEndpoint && ! editable ? <LiveNews endpoint={postsEndpoint} article={section.article || null} /> : <NewsPreview />
             ) : isFormWidget && ! editable ? (
                 <LiveForm sectionId={section.id} items={items} endpoint={formEndpoint} />
             ) : isFormWidget ? (

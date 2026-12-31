@@ -210,10 +210,12 @@
                         @if ($perChoice)
                             <div class="grid gap-2 sm:col-span-2 sm:grid-cols-3">
                                 @foreach ($formChoices as $choice)
-                                    <krikkit:field wire:key="choice-stock-{{ $choice['key'] }}" :label="$choice['label']">
-                                        <krikkit:input type="number" min="0" wire:model.blur="productForm.choice_stock.{{ $choice['key'] }}" :invalid="$errors->has('productForm.choice_stock.'.$choice['key'])" />
-                                        @error('productForm.choice_stock.'.$choice['key']) <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror
-                                    </krikkit:field>
+                                    <div wire:key="choice-stock-{{ $choice['key'] }}">
+                                        <krikkit:field :label="$choice['label']">
+                                            <krikkit:input type="number" min="0" wire:model.blur="productForm.choice_stock.{{ $choice['key'] }}" :invalid="$errors->has('productForm.choice_stock.'.$choice['key'])" />
+                                            @error('productForm.choice_stock.'.$choice['key']) <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror
+                                        </krikkit:field>
+                                    </div>
                                 @endforeach
                             </div>
                         @endif

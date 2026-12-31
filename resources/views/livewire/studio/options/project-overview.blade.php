@@ -51,7 +51,7 @@
                 <p class="mt-1 text-[12px] text-krikkit-muted">{{ collect($summary['bookings_by_status'])->map(fn ($n, $s) => ($bookingLabel[$s] ?? $s).' '.$n)->implode(' · ') ?: __('studio.None') }}</p>
             </section>
 
-            @php($deposits = $summary['deposits'])
+            @php $deposits = $summary['deposits']; @endphp
             @if ($deposits['asks_for_deposits'] || $deposits['received'] > 0 || $deposits['to_check'] > 0)
                 <section class="{{ $card }}">
                     <p class="text-[13px] text-krikkit-muted">{{ __('studio.Booking deposits received') }}</p>

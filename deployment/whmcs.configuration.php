@@ -1,5 +1,5 @@
 <?php
-$license = 'WHMCS-Hostinger2026';
+$license = getenv('WHMCS_LICENSE_KEY') ?: '';
 
 $db_host = 'mysql-server';
 $db_port = '3306';

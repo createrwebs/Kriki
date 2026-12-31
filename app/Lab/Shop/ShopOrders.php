@@ -77,6 +77,7 @@ final class ShopOrders
 
                 $lines = [];
                 $wanted = [];
+                $wantedChoice = [];
                 foreach ($items as $index => $item) {
                     $product = $products->get((int) $item['product']);
                     if (! $product || ! $product->active) {
@@ -89,12 +90,22 @@ final class ShopOrders
                     }
                     if ($choices === []) $choice = null;
                     $wanted[$product->id] = ($wanted[$product->id] ?? 0) + (int) $item['qty'];
+                    if ($product->tracksChoices()) {
+                        $wantedChoice[$product->id][$choice] = ($wantedChoice[$product->id][$choice] ?? 0) + (int) $item['qty'];
+                    }
                     $lines[] = [$product, $choice, (int) $item['qty']];
                 }
 
                 foreach ($wanted as $productId => $qty) {
                     $product = $products[$productId];
-                    if ($product->stock !== null && $product->stock < $qty) throw new OutOfStock($product->name, $product->stock);
+                    if ($product->tracksChoices()) {
+                        foreach ($wantedChoice[$productId] as $choice => $choiceQty) {
+                            $left = $product->leftFor((string) $choice);
+                            if ($left < $choiceQty) throw new OutOfStock($product->name.' ('.$choice.')', $left);
+                        }
+                    } elseif ($product->stock !== null && $product->stock < $qty) {
+                        throw new OutOfStock($product->name, $product->stock);
+                    }
                 }
 
                 $subtotal = array_sum(array_map(fn (array $line) => $line[0]->price_satang * $line[2], $lines));
@@ -107,6 +118,20 @@ final class ShopOrders
                 $line = $settings->low_stock_at;
                 foreach ($wanted as $productId => $qty) {
                     $product = $products[$productId];
+                    if ($product->tracksChoices()) {
+                        // Each choice counts on its own: take from each, and tell the owner about each one that runs low.
+                        $counts = $product->choiceStockView();
+                        foreach ($wantedChoice[$productId] as $choice => $choiceQty) {
+                            $before = $counts[(string) $choice];
+                            $counts[(string) $choice] = $before - $choiceQty;
+                            if ($line !== null && $before > $line && $before - $choiceQty <= $line) {
+                                $low[] = ['name' => $product->name.' ('.$choice.')', 'left' => $before - $choiceQty];
+                            }
+                        }
+                        $product->setChoiceStock($counts);
+                        $product->save();
+                        continue;
+                    }
                     if ($product->stock === null) continue;
                     Product::query()->whereKey($productId)->decrement('stock', $qty);
                     // Tell the owner once, on the order that takes stock from above the line to at or below it.
@@ -219,9 +244,19 @@ final class ShopOrders
         DB::transaction(function () use ($order, $reason): void {
             $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
             if (! in_array($locked->status, ['awaiting_payment', 'paid'], true)) throw new OrderStateError('This order can no longer be cancelled.');
-            foreach ($locked->items as $item) {
-                if ($item->product_id) {
-                    Product::query()->whereKey($item->product_id)->whereNotNull('stock')->increment('stock', $item->qty);
+            // Products are locked in id order, as placing an order does, so the two never wait on each other.
+            foreach ($locked->items->whereNotNull('product_id')->sortBy('product_id') as $item) {
+                $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->first();
+                if (! $product) continue;
+                if ($product->tracksChoices()) {
+                    // A choice the owner has since taken off the product has nowhere to go back to.
+                    $counts = $product->choiceStockView();
+                    if ($item->choice === null || ! array_key_exists($item->choice, $counts)) continue;
+                    $counts[$item->choice] += $item->qty;
+                    $product->setChoiceStock($counts);
+                    $product->save();
+                } elseif ($product->stock !== null) {
+                    Product::query()->whereKey($product->id)->increment('stock', $item->qty);
                 }
             }
             // An unpaid order that never went through gives its code's use back.

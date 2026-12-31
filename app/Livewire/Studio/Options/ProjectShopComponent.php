@@ -118,10 +118,13 @@ class ProjectShopComponent extends Component
             'productForm.price' => ['required', 'numeric', 'min:0', 'max:10000000'],
             'productForm.stock' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'productForm.options' => ['nullable', 'string', 'max:1000'],
+            'productForm.per_choice' => ['boolean'],
+            'productForm.choice_stock' => ['array'],
+            'productForm.choice_stock.*' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'productImage' => ['nullable', 'image', 'max:3072'],
         ], attributes: [
             'productForm.name' => __('studio.Product name'), 'productForm.price' => __('studio.Price (baht)'),
-            'productForm.stock' => __('studio.Stock'), 'productImage' => __('studio.Picture'),
+            'productForm.stock' => __('studio.Stock'), 'productForm.choice_stock.*' => __('studio.Stock'), 'productImage' => __('studio.Picture'),
         ]);
         $form = $data['productForm'];
         $values = [
@@ -132,6 +135,16 @@ class ProjectShopComponent extends Component
             'stock' => ($form['stock'] ?? '') === '' || $form['stock'] === null ? null : (int) $form['stock'],
             'options' => $this->parseOptions((string) ($form['options'] ?? '')),
         ];
+        // Stock per choice: each size or colour counts on its own, and the product's stock is their total.
+        $choices = (new Product(['options' => $values['options']]))->choices();
+        if (($form['per_choice'] ?? false) && $choices !== []) {
+            $counter = new Product;
+            $counter->setChoiceStock(collect($choices)->mapWithKeys(fn (string $choice) => [$choice => (int) ($form['choice_stock'][self::choiceKey($choice)] ?? 0)])->all());
+            $values['choice_stock'] = $counter->choice_stock;
+            $values['stock'] = $counter->stock;
+        } else {
+            $values['choice_stock'] = null;
+        }
         if ($this->productImage) {
             $values['image_path'] = $this->productImage->store('shop/'.$this->project->uuid, 'public');
         }
@@ -155,7 +168,27 @@ class ProjectShopComponent extends Component
             'name' => $product->name, 'description' => $product->description ?? '', 'category' => $product->category ?? '',
             'price' => $this->baht($product->price_satang), 'stock' => $product->stock === null ? '' : (string) $product->stock,
             'options' => collect($product->options ?? [])->map(fn (array $o) => $o['name'].': '.implode(', ', $o['values']))->implode("\n"),
+            'per_choice' => $product->tracksChoices(),
+            'choice_stock' => collect($product->choiceStockView())->mapWithKeys(fn (int $left, string|int $choice) => [self::choiceKey((string) $choice) => (string) $left])->all(),
         ];
+    }
+
+    /** A form field name for one choice: choices hold spaces, slashes and Thai, which a field path cannot. */
+    public static function choiceKey(string $choice): string
+    {
+        return 'c'.substr(hash('sha256', $choice), 0, 16);
+    }
+
+    /** @return list<array{key: string, label: string}> the choices the options box gives right now, for counting each one */
+    private function formChoices(): array
+    {
+        try {
+            $options = $this->parseOptions((string) ($this->productForm['options'] ?? ''));
+        } catch (ValidationException) {
+            return [];
+        }
+
+        return array_map(fn (string $choice) => ['key' => self::choiceKey($choice), 'label' => $choice], (new Product(['options' => $options]))->choices());
     }
 
     public function cancelEditProduct(): void
@@ -328,6 +361,7 @@ class ProjectShopComponent extends Component
             'counts' => $this->project->orders()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
             'products' => $this->project->products()->get(),
             'codes' => $this->project->discountCodes()->get(),
+            'formChoices' => $this->formChoices(),
         ]);
     }
 
@@ -382,7 +416,7 @@ class ProjectShopComponent extends Component
     {
         $this->editingProductId = null;
         $this->productImage = null;
-        $this->productForm = ['name' => '', 'description' => '', 'category' => '', 'price' => '', 'stock' => '', 'options' => ''];
+        $this->productForm = ['name' => '', 'description' => '', 'category' => '', 'price' => '', 'stock' => '', 'options' => '', 'per_choice' => false, 'choice_stock' => []];
         $this->resetValidation(['productForm.*', 'productImage']);
     }
 

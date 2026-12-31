@@ -335,4 +335,8 @@ return [
     'deposit paid too late: refund it in Stripe' => 'จ่ายมัดจำหลังหมดเวลา คืนเงินใน Stripe',
     'deposit amount did not match: check Stripe' => 'ยอดมัดจำไม่ตรง ตรวจใน Stripe',
     'Waiting for deposit' => 'รอมัดจำ',
+    'Stock per choice' => 'สต็อกแต่ละตัวเลือก',
+    'Some choices sold out' => 'บางตัวเลือกหมด',
+    'Total :count, counted per choice below' => 'รวม :count ชิ้น นับแยกตามตัวเลือกด้านล่าง',
+    'Count stock for each choice, such as each size and colour' => 'นับสต็อกแยกตามตัวเลือก เช่น แต่ละไซซ์และสี',
 ];

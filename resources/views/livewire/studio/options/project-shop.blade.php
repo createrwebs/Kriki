@@ -143,11 +143,15 @@
                                             <p class="text-[12px] text-krikkit-muted">
                                                 @if ($product->category) {{ $product->category }} · @endif
                                                 {{ $product->stock === null ? __('studio.No stock limit') : __('studio.:count left', ['count' => $product->stock]) }}
-                                                @if ($product->stock !== null && $settingsForm['low_stock_at'] !== '' && $product->stock <= (int) $settingsForm['low_stock_at'])
-                                                    <span class="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] text-amber-800 dark:bg-amber-950/50 dark:text-amber-200">{{ $product->stock === 0 ? __('studio.Sold out') : __('studio.Running low') }}</span>
+                                                @php($lowest = $product->tracksChoices() ? min($product->choiceStockView()) : $product->stock)
+                                                @if ($lowest !== null && $settingsForm['low_stock_at'] !== '' && $lowest <= (int) $settingsForm['low_stock_at'])
+                                                    <span class="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] text-amber-800 dark:bg-amber-950/50 dark:text-amber-200">{{ $product->stock === 0 ? __('studio.Sold out') : ($lowest === 0 ? __('studio.Some choices sold out') : __('studio.Running low')) }}</span>
                                                 @endif
                                                 @if ($product->options) · {{ collect($product->options)->map(fn ($o) => $o['name'].': '.implode(', ', $o['values']))->implode(' · ') }} @endif
                                             </p>
+                                            @if ($product->tracksChoices())
+                                                <p class="text-[12px] text-krikkit-muted">{{ __('studio.Stock per choice') }}: {{ collect($product->choiceStockView())->map(fn ($left, $choice) => $choice.' '.$left)->implode(' · ') }}</p>
+                                            @endif
                                         </div>
                                     </div>
                                     <div class="flex gap-1">
@@ -183,14 +187,36 @@
                             <krikkit:input type="number" min="0" step="0.01" wire:model="productForm.price" :invalid="$errors->has('productForm.price')" />
                             @error('productForm.price') <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror
                         </krikkit:field>
-                        <krikkit:field :label="__('studio.Stock (empty for no limit)')">
-                            <krikkit:input type="number" min="0" wire:model="productForm.stock" :invalid="$errors->has('productForm.stock')" />
-                            @error('productForm.stock') <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror
-                        </krikkit:field>
+                        @php($perChoice = ($productForm['per_choice'] ?? false) && $formChoices !== [])
+                        @if ($perChoice)
+                            <krikkit:field :label="__('studio.Stock')">
+                                <p class="text-sm text-krikkit-muted">{{ __('studio.Total :count, counted per choice below', ['count' => collect($formChoices)->sum(fn ($c) => (int) ($productForm['choice_stock'][$c['key']] ?? 0))]) }}</p>
+                            </krikkit:field>
+                        @else
+                            <krikkit:field :label="__('studio.Stock (empty for no limit)')">
+                                <krikkit:input type="number" min="0" wire:model="productForm.stock" :invalid="$errors->has('productForm.stock')" />
+                                @error('productForm.stock') <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror
+                            </krikkit:field>
+                        @endif
                         <krikkit:field :label="__('studio.Choices (optional)')" class="sm:col-span-2">
-                            <krikkit:textarea wire:model="productForm.options" rows="2" :placeholder="__('studio.e.g. Size: S, M, L (one kind per line, such as Colour: white, black)')" :invalid="$errors->has('productForm.options')" />
+                            <krikkit:textarea wire:model.blur="productForm.options" rows="2" :placeholder="__('studio.e.g. Size: S, M, L (one kind per line, such as Colour: white, black)')" :invalid="$errors->has('productForm.options')" />
                             @error('productForm.options') <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror
                         </krikkit:field>
+                        @if ($formChoices !== [])
+                            <div class="sm:col-span-2">
+                                <krikkit:switch wire:model.live="productForm.per_choice" :label="__('studio.Count stock for each choice, such as each size and colour')" />
+                            </div>
+                        @endif
+                        @if ($perChoice)
+                            <div class="grid gap-2 sm:col-span-2 sm:grid-cols-3">
+                                @foreach ($formChoices as $choice)
+                                    <krikkit:field wire:key="choice-stock-{{ $choice['key'] }}" :label="$choice['label']">
+                                        <krikkit:input type="number" min="0" wire:model.blur="productForm.choice_stock.{{ $choice['key'] }}" :invalid="$errors->has('productForm.choice_stock.'.$choice['key'])" />
+                                        @error('productForm.choice_stock.'.$choice['key']) <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror
+                                    </krikkit:field>
+                                @endforeach
+                            </div>
+                        @endif
                         <krikkit:field :label="__('studio.Picture (optional)')" class="sm:col-span-2">
                             <input type="file" accept="image/*" wire:model="productImage" class="text-sm text-krikkit-fg">
                             @error('productImage') <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror

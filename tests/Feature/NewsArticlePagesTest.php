@@ -49,7 +49,7 @@ final class NewsArticlePagesTest extends TestCase
 
     public function test_a_post_page_gets_its_own_title_description_and_article_markup(): void
     {
-        $html = SiteSeo::article(self::SHELL, $this->seo(), $this->post(), 'https://build.example.com');
+        $html = SiteSeo::article(self::SHELL, $this->seo(), $this->samplePost(), 'https://build.example.com');
 
         $this->assertStringContainsString('<title>เปิดโครงการบ้านใหม่ | บริษัทรับเหมา</title>', $html);
         $this->assertStringNotContainsString('<title>Old</title>', $html);
@@ -75,7 +75,7 @@ final class NewsArticlePagesTest extends TestCase
 
     public function test_a_post_without_a_summary_is_described_by_its_first_words(): void
     {
-        $post = [...$this->post(), 'summary' => null, 'image' => null, 'body' => str_repeat('ก', 200)];
+        $post = [...$this->samplePost(), 'summary' => null, 'image' => null, 'body' => str_repeat('ก', 200)];
 
         $html = SiteSeo::article(self::SHELL, $this->seo(), $post, 'https://build.example.com');
 
@@ -85,7 +85,7 @@ final class NewsArticlePagesTest extends TestCase
 
     public function test_markup_in_a_post_cannot_break_out_of_the_page(): void
     {
-        $post = [...$this->post(), 'title' => '</title></script><script>alert(1)</script>', 'body' => '<img src=x onerror=alert(2)>'];
+        $post = [...$this->samplePost(), 'title' => '</title></script><script>alert(1)</script>', 'body' => '<img src=x onerror=alert(2)>'];
 
         $html = SiteSeo::article(self::SHELL, $this->seo(), $post, 'https://build.example.com');
 
@@ -168,7 +168,7 @@ final class NewsArticlePagesTest extends TestCase
         ]];
     }
 
-    private function post(): array
+    private function samplePost(): array
     {
         return [
             'key' => 'ab12cd34',

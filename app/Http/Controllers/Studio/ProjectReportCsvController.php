@@ -49,9 +49,12 @@ final class ProjectReportCsvController extends Controller
                     ]),
             ],
             'bookings' => [
-                ['เวลานัด', 'บริการ', 'ชื่อ', 'เบอร์โทร', 'อีเมล', 'หมายเหตุ', 'สถานะ', 'จองเมื่อ'],
+                ['เวลานัด', 'บริการ', 'ชื่อ', 'เบอร์โทร', 'อีเมล', 'หมายเหตุ', 'สถานะ', 'จองเมื่อ', 'มัดจำ', 'สถานะมัดจำ', 'วันที่จ่ายมัดจำ'],
                 $project->bookings()->where('starts_at', '>=', $start)->where('starts_at', '<', $end)->orderBy('starts_at')->lazy()
-                    ->map(fn (Booking $b) => [$local($b->starts_at), $b->service_name, $b->customer_name, $b->phone, $b->email ?? '', $b->note ?? '', $b->status, $local($b->created_at)]),
+                    ->map(fn (Booking $b) => [
+                        $local($b->starts_at), $b->service_name, $b->customer_name, $b->phone, $b->email ?? '', $b->note ?? '', $b->status, $local($b->created_at),
+                        $b->deposit_satang === null ? '' : $baht($b->deposit_satang), $b->deposit_status ?? '', $local($b->deposit_paid_at),
+                    ]),
             ],
             'messages' => [
                 ['วันที่', 'ฟอร์ม', 'ข้อมูล', 'สถานะ'],

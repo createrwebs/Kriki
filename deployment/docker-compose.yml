@@ -31,6 +31,7 @@ services:
     environment:
       WHMCS_DB_PASSWORD: ${WHMCS_DB_PASSWORD:?set in deployment/.env}
       WHMCS_CC_ENCRYPTION_HASH: ${WHMCS_CC_ENCRYPTION_HASH:?set in deployment/.env}
+      WHMCS_LICENSE_KEY: ${WHMCS_LICENSE_KEY:?set in deployment/.env}
     volumes:
       - /opt/webstack/whmcs:/var/www/whmcs
     depends_on:

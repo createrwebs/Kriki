@@ -1,25 +1,25 @@
 @php
-    $small = 'cursor-pointer rounded-lg px-2.5 py-1.5 text-[13px] text-krikkit-fg-soft hover:bg-krikkit-soft';
-    $danger = 'cursor-pointer rounded-lg px-2.5 py-1.5 text-[13px] text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40';
+    $small = 'kd-btn';
+    $danger = 'kd-btn kd-btn--danger';
 @endphp
 <x-studio.frame :user="$user" :site="$site" :plan-title="$planTitle" :pack-offer="$packOffer">
-    <section class="px-4 pb-4 pt-8 sm:px-6 sm:pt-10 lg:px-10">
-        <div class="flex flex-wrap items-end justify-between gap-3">
+    <section class="kd-head">
+        <div class="kd-head-row">
             <div class="min-w-0">
-                <h1 class="text-2xl font-semibold tracking-tight text-krikkit-fg sm:text-3xl">{{ __('studio.News and articles') }}</h1>
-                <p class="mt-1 text-sm text-krikkit-muted">{{ $project->title ?: __('studio.Untitled') }} · {{ __('studio.Posts show in the site\'s news section, newest first.') }}</p>
+                <h1 class="kd-title">{{ __('studio.News and articles') }}</h1>
+                <p class="kd-sub">{{ $project->title ?: __('studio.Untitled') }} · {{ __('studio.Posts show in the site\'s news section, newest first.') }}</p>
             </div>
-            <krikkit:button href="{{ route('projects') }}" size="sm" variant="ghost">{{ __('studio.Projects') }}</krikkit:button>
+            <a href="{{ route('projects') }}" class="kd-back"><span aria-hidden="true">←</span> {{ __('studio.Projects') }}</a>
         </div>
     </section>
-    <section class="px-4 pb-10 sm:px-6 lg:px-10">
+    <section class="kd-body">
         <div class="grid gap-6 lg:grid-cols-2">
-            <section class="rounded-xl border border-krikkit-line p-4">
-                <h2 class="text-base font-semibold text-krikkit-fg">{{ __('studio.Posts') }}</h2>
+            <section class="kd-card">
+                <h2 class="kd-card-title">{{ __('studio.Posts') }}</h2>
                 @if ($posts->isEmpty())
                     <p class="mt-2 text-[13px] text-krikkit-muted">{{ __('studio.No posts yet. Write your first one on the right.') }}</p>
                 @else
-                    <ul class="mt-3 flex flex-col divide-y divide-krikkit-line">
+                    <ul class="mt-3 kd-list flex flex-col">
                         @foreach ($posts as $post)
                             @php
                                 $state = $post->published_at === null ? __('studio.Draft')
@@ -30,7 +30,7 @@
                                     @if ($post->imageUrl()) <img src="{{ $post->imageUrl() }}" alt="" class="size-10 rounded-lg object-cover"> @endif
                                     <div class="min-w-0">
                                         <p @class(['text-sm text-krikkit-fg', 'opacity-60' => $state !== null])>{{ $post->title }}</p>
-                                        <p class="text-[12px] text-krikkit-muted">{{ $state ?? $post->dateLabel($timezone) }}</p>
+                                        <p class="text-[12px] text-krikkit-muted">@if ($state !== null)<span @class(['kd-pill', 'kd-pill--draft' => $post->published_at === null, 'kd-pill--pending' => $post->published_at !== null])>{{ $state }}</span>@else{{ $post->dateLabel($timezone) }}@endif</p>
                                     </div>
                                 </div>
                                 <div class="flex gap-1">
@@ -42,8 +42,8 @@
                     </ul>
                 @endif
             </section>
-            <section class="rounded-xl border border-krikkit-line p-4">
-                <h2 class="text-base font-semibold text-krikkit-fg">{{ $editingId ? __('studio.Edit post') : __('studio.Write a post') }}</h2>
+            <section class="kd-card">
+                <h2 class="kd-card-title">{{ $editingId ? __('studio.Edit post') : __('studio.Write a post') }}</h2>
                 <form wire:submit="save" class="mt-3 grid gap-3">
                     <krikkit:field :label="__('studio.Title')">
                         <krikkit:input wire:model="form.title" :invalid="$errors->has('form.title')" />

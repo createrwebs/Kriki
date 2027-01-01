@@ -839,8 +839,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .builder-header-actions { color: var(--b-muted); font-size: 13px; }
 .builder-header-actions a { color: var(--b-ink); font-weight: 500; }
 .builder-header-actions a:hover { color: var(--b-brand); }
-.builder-save-state { color: var(--b-muted); display: inline-flex; align-items: center; gap: 7px; }
-.builder-save-state::before { content: ''; width: 7px; height: 7px; border-radius: 999px; background: #12b76a; box-shadow: 0 0 0 3px rgba(18, 183, 106, 0.18); }
+.builder-save-state { color: var(--b-muted); }
 
 .builder-shell { max-width: 1560px; padding-block: clamp(28px, 5vw, 56px); }
 .builder-intro h1 { color: var(--b-ink); font-size: clamp(32px, 4vw, 52px); font-weight: 700; letter-spacing: -.045em; line-height: 1.08; }

@@ -1,44 +1,42 @@
 @php
-    $tabClass = fn (bool $on) => $on
-        ? 'rounded-lg bg-krikkit-soft px-3 py-1.5 text-sm font-medium text-krikkit-fg'
-        : 'cursor-pointer rounded-lg px-3 py-1.5 text-sm text-krikkit-fg-soft hover:bg-krikkit-soft';
+    $tabClass = fn (bool $on) => $on ? 'kd-tab is-on' : 'kd-tab';
     $statusLabel = [
         'awaiting_payment' => __('studio.Waiting for payment'), 'paid' => __('studio.Paid'),
         'shipped' => __('studio.Shipped'), 'cancelled' => __('studio.Cancelled'),
     ];
-    $small = 'cursor-pointer rounded-lg px-2.5 py-1.5 text-[13px] text-krikkit-fg-soft hover:bg-krikkit-soft';
-    $danger = 'cursor-pointer rounded-lg px-2.5 py-1.5 text-[13px] text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40';
+    $small = 'kd-btn';
+    $danger = 'kd-btn kd-btn--danger';
     $baht = fn (int $satang) => '฿'.number_format($satang / 100, $satang % 100 ? 2 : 0);
     $filters = ['open' => __('studio.To do'), 'awaiting_payment' => __('studio.Waiting for payment'), 'paid' => __('studio.Paid'), 'shipped' => __('studio.Shipped'), 'cancelled' => __('studio.Cancelled'), 'all' => __('studio.All')];
 @endphp
 <x-studio.frame :user="$user" :site="$site" :plan-title="$planTitle" :pack-offer="$packOffer">
-    <section class="px-4 pb-4 pt-8 sm:px-6 sm:pt-10 lg:px-10">
-        <div class="flex flex-wrap items-end justify-between gap-3">
+    <section class="kd-head">
+        <div class="kd-head-row">
             <div class="min-w-0">
-                <h1 class="text-2xl font-semibold tracking-tight text-krikkit-fg sm:text-3xl">{{ __('studio.Shop') }}</h1>
-                <p class="mt-1 text-sm text-krikkit-muted">
+                <h1 class="kd-title">{{ __('studio.Shop') }}</h1>
+                <p class="kd-sub">
                     {{ $project->title ?: __('studio.Untitled') }}
                     @if (($counts['paid'] ?? 0) > 0) · {{ __('studio.:count paid orders to ship', ['count' => $counts['paid']]) }} @endif
                 </p>
             </div>
-            <krikkit:button href="{{ route('projects') }}" size="sm" variant="ghost">{{ __('studio.Projects') }}</krikkit:button>
+            <a href="{{ route('projects') }}" class="kd-back"><span aria-hidden="true">←</span> {{ __('studio.Projects') }}</a>
         </div>
-        <nav class="mt-5 flex gap-1" aria-label="{{ __('studio.Shop') }}">
+        <nav class="kd-tabs" aria-label="{{ __('studio.Shop') }}">
             <button type="button" wire:click="$set('tab', 'orders')" class="{{ $tabClass($tab === 'orders') }}">{{ __('studio.Orders') }}</button>
             <button type="button" wire:click="$set('tab', 'products')" class="{{ $tabClass($tab === 'products') }}">{{ __('studio.Products') }}</button>
             <button type="button" wire:click="$set('tab', 'codes')" class="{{ $tabClass($tab === 'codes') }}">{{ __('studio.Discount codes') }}</button>
             <button type="button" wire:click="$set('tab', 'settings')" class="{{ $tabClass($tab === 'settings') }}">{{ __('studio.Shipping and orders') }}</button>
         </nav>
         @if ($products->where('active', true)->isEmpty())
-            <p class="mt-4 rounded-xl border border-krikkit-line bg-krikkit-surface p-3 text-sm text-krikkit-fg-soft">
+            <p class="kd-note mt-4">
                 {{ __('studio.Add a product, then buyers can order it from the products section on your site.') }}
             </p>
         @endif
     </section>
 
-    <div class="px-4 pb-10 sm:px-6 lg:px-10">
+    <div class="kd-body">
         @if ($tab === 'orders')
-            <div class="mb-4 flex flex-wrap gap-1">
+            <div class="kd-tabs kd-tabs--flush mb-5">
                 @foreach ($filters as $value => $label)
                     <button type="button" wire:click="$set('statusFilter', '{{ $value }}')" class="{{ $tabClass($statusFilter === $value) }}">
                         {{ $label }}
@@ -51,12 +49,12 @@
             @else
                 <div class="flex flex-col gap-3">
                     @foreach ($orders as $order)
-                        <article wire:key="shop-order-{{ $order->id }}" class="rounded-xl border border-krikkit-line p-4">
+                        <article wire:key="shop-order-{{ $order->id }}" @class(['kd-card', 'is-fresh' => $order->status === 'paid'])>
                             <header class="flex flex-wrap items-center justify-between gap-2">
                                 <div class="min-w-0">
                                     <p class="text-sm font-medium text-krikkit-fg">
                                         {{ $order->number }} · {{ $baht($order->total_satang) }}
-                                        <span class="ml-1 rounded-full bg-krikkit-soft px-2 py-0.5 text-[11px] text-krikkit-fg">{{ $statusLabel[$order->status] ?? $order->status }}</span>
+                                        <span class="kd-pill kd-pill--{{ $order->status }} ml-1">{{ $statusLabel[$order->status] ?? $order->status }}</span>
                                     </p>
                                     <p class="text-[11px] text-krikkit-muted">
                                         {{ $order->created_at?->timezone('Asia/Bangkok')->format('j M Y H:i') }}
@@ -69,7 +67,7 @@
                                         <button type="button" wire:click="markPaid({{ $order->id }})" class="{{ $small }}">{{ __('studio.Mark as paid') }}</button>
                                     @endif
                                     @if ($order->status === 'paid')
-                                        <input type="text" wire:model="tracking.{{ $order->id }}" maxlength="80" placeholder="{{ __('studio.Tracking number') }}" class="h-8 rounded-lg border border-krikkit-line bg-krikkit-surface px-2 text-[13px] text-krikkit-fg">
+                                        <input type="text" wire:model="tracking.{{ $order->id }}" maxlength="80" placeholder="{{ __('studio.Tracking number') }}" class="kd-input">
                                         <button type="button" wire:click="markShipped({{ $order->id }})" class="{{ $small }}">{{ __('studio.Mark as shipped') }}</button>
                                     @endif
                                     @if (in_array($order->status, ['awaiting_payment', 'paid'], true))
@@ -123,12 +121,12 @@
             @endif
         @elseif ($tab === 'products')
             <div class="grid gap-6 lg:grid-cols-2">
-                <section class="rounded-xl border border-krikkit-line p-4">
-                    <h2 class="text-base font-semibold text-krikkit-fg">{{ __('studio.Products') }}</h2>
+                <section class="kd-card">
+                    <h2 class="kd-card-title">{{ __('studio.Products') }}</h2>
                     @if ($products->isEmpty())
                         <p class="mt-2 text-[13px] text-krikkit-muted">{{ __('studio.No products yet') }}</p>
                     @else
-                        <ul class="mt-3 flex flex-col divide-y divide-krikkit-line">
+                        <ul class="mt-3 kd-list flex flex-col">
                             @foreach ($products as $product)
                                 <li wire:key="shop-product-{{ $product->id }}" class="flex flex-wrap items-center justify-between gap-2 py-2">
                                     <div class="flex min-w-0 items-center gap-3">
@@ -160,8 +158,8 @@
                         </ul>
                     @endif
                 </section>
-                <section class="rounded-xl border border-krikkit-line p-4">
-                    <h2 class="text-base font-semibold text-krikkit-fg">{{ $editingProductId ? __('studio.Edit product') : __('studio.Add product') }}</h2>
+                <section class="kd-card">
+                    <h2 class="kd-card-title">{{ $editingProductId ? __('studio.Edit product') : __('studio.Add product') }}</h2>
                     <form wire:submit="saveProduct" class="mt-3 grid gap-3 sm:grid-cols-2">
                         <krikkit:field :label="__('studio.Product name')" class="sm:col-span-2">
                             <krikkit:input wire:model="productForm.name" :invalid="$errors->has('productForm.name')" />
@@ -206,12 +204,12 @@
             </div>
         @elseif ($tab === 'codes')
             <div class="grid gap-6 lg:grid-cols-2">
-                <section class="rounded-xl border border-krikkit-line p-4">
-                    <h2 class="text-base font-semibold text-krikkit-fg">{{ __('studio.Discount codes') }}</h2>
+                <section class="kd-card">
+                    <h2 class="kd-card-title">{{ __('studio.Discount codes') }}</h2>
                     @if ($codes->isEmpty())
                         <p class="mt-2 text-[13px] text-krikkit-muted">{{ __('studio.No discount codes yet. Buyers type a code in the cart for money off the goods. Shipping is never discounted.') }}</p>
                     @else
-                        <ul class="mt-3 flex flex-col divide-y divide-krikkit-line">
+                        <ul class="mt-3 kd-list flex flex-col">
                             @foreach ($codes as $code)
                                 @php
                                     $tz = $project->bookingSettingsOrDefault()->timezone;
@@ -242,15 +240,15 @@
                         </ul>
                     @endif
                 </section>
-                <section class="rounded-xl border border-krikkit-line p-4">
-                    <h2 class="text-base font-semibold text-krikkit-fg">{{ __('studio.Add a code') }}</h2>
+                <section class="kd-card">
+                    <h2 class="kd-card-title">{{ __('studio.Add a code') }}</h2>
                     <form wire:submit="saveCode" class="mt-3 grid gap-3 sm:grid-cols-2">
                         <krikkit:field :label="__('studio.Code')">
                             <krikkit:input wire:model="codeForm.code" :placeholder="__('studio.e.g. NEWYEAR10')" :invalid="$errors->has('codeForm.code')" />
                             @error('codeForm.code') <krikkit:field.error>{{ $message }}</krikkit:field.error> @enderror
                         </krikkit:field>
                         <krikkit:field :label="__('studio.Kind')">
-                            <select wire:model.live="codeForm.kind" class="h-10 w-full rounded-xl border border-krikkit-line bg-krikkit-surface px-3 text-sm text-krikkit-fg">
+                            <select wire:model.live="codeForm.kind" class="kd-input kd-input--block">
                                 <option value="percent">{{ __('studio.Percent off') }}</option>
                                 <option value="amount">{{ __('studio.Baht off') }}</option>
                             </select>
@@ -283,7 +281,7 @@
                 </section>
             </div>
         @else
-            <section class="max-w-2xl rounded-xl border border-krikkit-line p-4">
+            <section class="kd-card max-w-2xl">
                 <form wire:submit="saveSettings" class="grid gap-3 sm:grid-cols-2">
                     <krikkit:field :label="__('studio.Shipping fee (baht)')">
                         <krikkit:input type="number" min="0" step="0.01" wire:model="settingsForm.shipping_fee" :invalid="$errors->has('settingsForm.shipping_fee')" />
@@ -307,7 +305,7 @@
                     <h3 class="mt-2 text-sm font-semibold text-krikkit-fg sm:col-span-2">{{ __('studio.PromptPay') }}</h3>
                     <p class="-mt-2 text-[13px] text-krikkit-muted sm:col-span-2">{{ __('studio.Buyers see a QR code for the order total and send you their transfer slip. Money goes straight to your account.') }}</p>
                     <krikkit:field :label="__('studio.PromptPay number type')">
-                        <select wire:model="settingsForm.promptpay_type" class="h-10 w-full rounded-xl border border-krikkit-line bg-krikkit-surface px-3 text-sm text-krikkit-fg">
+                        <select wire:model="settingsForm.promptpay_type" class="kd-input kd-input--block">
                             <option value="phone">{{ __('studio.Phone number') }}</option>
                             <option value="national_id">{{ __('studio.ID card or tax number') }}</option>
                             <option value="ewallet">{{ __('studio.E-wallet') }}</option>
@@ -327,8 +325,8 @@
                 </form>
             </section>
             @php $shopSettings = $project->shopSettingsOrDefault(); @endphp
-            <section class="mt-6 max-w-3xl rounded-xl border border-krikkit-line p-4">
-                <h2 class="text-base font-semibold text-krikkit-fg">{{ __('studio.Card and PromptPay through Stripe') }}</h2>
+            <section class="kd-card mt-6 max-w-3xl">
+                <h2 class="kd-card-title">{{ __('studio.Card and PromptPay through Stripe') }}</h2>
                 <p class="mt-1 text-[13px] text-krikkit-muted">{{ __('studio.Buyers pay on Stripe with a card or PromptPay, and orders are marked paid by themselves. The money goes to your own Stripe account, and Stripe charges its own fees.') }}</p>
                 @if ($shopSettings->stripe_secret_key)
                     <p class="mt-3 text-sm text-krikkit-fg">

@@ -753,3 +753,36 @@ div.bp-news > .bp-form-status, .bp-news-back, .bp-news-article { grid-column: 1 
 .bp-style-luxe .bp-stats .bp-stats-list { margin: 0; }
 .bp-style-luxe .bp-stats .bp-copy h2, .bp-style-luxe .bp-stats .bp-copy > p { margin-inline: 0; }
 .bp-style-luxe .bp-stats .bp-stats-list { grid-template-columns: repeat(auto-fit, minmax(7em, 1fr)); }
+
+/* ---------- Modern polish (2027-01): every template ----------
+   Calmer type, softer cards that lift on hover, buttons with depth, and a glass header
+   that stays on top on the published site. Per-style rules above still win where they set more. */
+.bp-site { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+.bp-section h2, .bp-hero h2 { text-wrap: balance; }
+.bp-section p { text-wrap: pretty; }
+.bp-hero:not(.bp-image):not(.bp-banner) { background: linear-gradient(135deg, var(--bp-accent) 0%, color-mix(in srgb, var(--bp-accent) 72%, #000) 100%); }
+.bp-item { border-color: color-mix(in srgb, var(--bp-text) 10%, transparent); box-shadow: 0 1px 2px color-mix(in srgb, var(--bp-text) 6%, transparent), 0 10px 28px -18px color-mix(in srgb, var(--bp-text) 40%, transparent); transition: transform .2s ease, box-shadow .2s ease; }
+.bp-item:hover { transform: translateY(-3px); box-shadow: 0 2px 4px color-mix(in srgb, var(--bp-text) 6%, transparent), 0 18px 40px -20px color-mix(in srgb, var(--bp-text) 45%, transparent); }
+.bp-demo-action, .bp-header-cta { transition: transform .15s ease, box-shadow .15s ease, filter .15s ease; box-shadow: 0 1px 2px color-mix(in srgb, var(--bp-accent) 30%, transparent), 0 8px 18px -10px color-mix(in srgb, var(--bp-accent) 80%, transparent); }
+.bp-demo-action:hover:not(:disabled), .bp-header-cta:hover { transform: translateY(-1px); filter: brightness(1.06); box-shadow: 0 2px 4px color-mix(in srgb, var(--bp-accent) 30%, transparent), 0 12px 24px -12px color-mix(in srgb, var(--bp-accent) 85%, transparent); }
+.bp-header nav a, .bp-header nav button { transition: color .15s ease, border-color .15s ease; }
+.bp-header nav a:hover, .bp-header nav button:hover { color: var(--bp-accent); }
+.bp-form-field input, .bp-form-field textarea, .bp-form-field select { transition: border-color .15s ease, box-shadow .15s ease; }
+.bp-form-field input:focus, .bp-form-field textarea:focus, .bp-form-field select:focus { outline: none; border-color: var(--bp-accent); box-shadow: 0 0 0 .25em color-mix(in srgb, var(--bp-accent) 18%, transparent); }
+.bp-shop-card, .bp-news-card, .bp-plan, .bp-quote, .bp-gallery-item { transition: transform .2s ease, box-shadow .2s ease; }
+.bp-shop-card:hover, .bp-plan:hover { transform: translateY(-3px); box-shadow: 0 18px 40px -22px color-mix(in srgb, var(--bp-text) 45%, transparent); }
+.bp-news-image, .bp-gallery-image, .bp-shop-image { transition: transform .35s ease; }
+.bp-news-card:hover .bp-news-image, .bp-gallery-item:hover .bp-gallery-image { transform: scale(1.02); }
+.bp-booking-chip { transition: background-color .15s ease, border-color .15s ease, color .15s ease; }
+#root > .bp-site.bp-styled:not(.bp-style-luxe) > .bp-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: color-mix(in srgb, var(--bp-surface) 82%, transparent);
+  -webkit-backdrop-filter: saturate(1.5) blur(12px);
+  backdrop-filter: saturate(1.5) blur(12px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .bp-item, .bp-demo-action, .bp-header-cta, .bp-shop-card, .bp-news-card, .bp-plan, .bp-quote, .bp-gallery-item, .bp-news-image, .bp-gallery-image, .bp-shop-image { transition: none; }
+  .bp-item:hover, .bp-demo-action:hover:not(:disabled), .bp-header-cta:hover, .bp-shop-card:hover, .bp-plan:hover, .bp-news-card:hover .bp-news-image, .bp-gallery-item:hover .bp-gallery-image { transform: none; }
+}
